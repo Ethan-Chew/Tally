@@ -1,6 +1,6 @@
 // Run: npx tsx scripts/csv.test.ts
 import assert from "node:assert/strict";
-import { guessMapping, inferDateFormat, parseAmount, parseCsv, parseDate } from "../server/src/csv.ts";
+import { guessMapping, inferDateFormat, parseAmount, parseCsv, parseDate } from "../server/src/lib/csv.ts";
 
 const eq = (a: unknown, b: unknown, m: string) => { assert.deepEqual(a, b, m); console.log("PASS", m); };
 

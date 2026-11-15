@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 // Integration test for the API. It WRITES to the database, so only point it at a COPY, e.g.:
 //   createdb -T maybe_production maybe_test   # then run the server against maybe_test
-//   API_URL=http://localhost:3001 DATABASE_URL=postgres:///maybe_test node scripts/itest.mjs
+//   API_URL=http://localhost:3001 DATABASE_URL=postgres:///maybe_test node tests/api.itest.mjs
 // Requires `psql` on PATH. Every test cleans up after itself and asserts balances are byte-identical afterwards.
 const B = process.env.API_URL ?? "http://localhost:3001";
 if (!process.env.DATABASE_URL) { console.error("Set DATABASE_URL to a COPY of your DB"); process.exit(2); }

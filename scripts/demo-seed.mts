@@ -1,14 +1,16 @@
-import { execFileSync } from "node:child_process";
-// Fills an EMPTY database (Maybe schema, no rows) with a made-up household so the app can be shown or screenshotted without real data.
-// It WRITES, so point it at a throwaway database:
-//   createdb maybe_demo && pg_dump -s --no-owner "$YOUR_DB_URL" | psql maybe_demo     # copy the schema only
-//   DATABASE_URL=postgres:///maybe_demo PORT=3003 npm start &                           # the API the script talks to
-//   API_URL=http://localhost:3003 DATABASE_URL=postgres:///maybe_demo node scripts/demo-seed.mjs
+import { count } from "drizzle-orm";
+import { db, pool, stamps } from "../server/src/db/client.ts";
+import { account_entries, families, users } from "../server/src/db/schema.ts";
+// Fills an EMPTY database with a made-up household so the app can be shown or screenshotted without real data.
+// It WRITES, so point it at a throwaway database (see CONTRIBUTING.md, "Demo data"):
+//   createdb tally_demo && (cd server && SCHEMA_URL=postgres:///tally_demo npx drizzle-kit push)   # empty tables
+//   DATABASE_URL=postgres:///tally_demo PORT=3003 npm start &                                      # the API the script talks to
+//   API_URL=http://localhost:3003 DATABASE_URL=postgres:///tally_demo npx tsx scripts/demo-seed.mts
 // Twelve months of history ending today, in SGD. The numbers come from a fixed pseudo-random sequence, so every run is the same.
 const B = process.env.API_URL ?? "http://localhost:3003";
 if (!process.env.DATABASE_URL) { console.error("Set DATABASE_URL to the throwaway database"); process.exit(2); }
-const sql = (s) => execFileSync("psql", [process.env.DATABASE_URL, "-Atqc", s]).toString().trim();
-const api = async (method, path, body) => {
+const rowCount = async (table: typeof users | typeof account_entries) => (await db.select({ n: count() }).from(table))[0]!.n;
+const api = async (method: string, path: string, body?: unknown) => {
   const r = await fetch(B + path, { method, headers: { "content-type": "application/json" }, body: body ? JSON.stringify(body) : undefined });
   const t = await r.text();
   if (!r.ok) throw new Error(`${method} ${path} -> ${r.status} ${t}`);
@@ -24,9 +26,9 @@ const iso = (d) => d.toLocaleDateString("en-CA");
 const today = new Date(); today.setHours(0, 0, 0, 0);
 const start = new Date(today.getFullYear(), today.getMonth() - 11, 1);
 
-if (sql("select count(*) from users") !== "0") { console.error("This database already has data; refusing to add more."); process.exit(1); }
-sql("insert into families (name, currency, locale, country, date_format, created_at, updated_at) values ('Demo household', 'SGD', 'en', 'SG', '%d/%m/%Y', now(), now())");
-sql("insert into users (family_id, first_name, last_name, email, role, active, created_at, updated_at) select id, 'Alex', 'Tan', 'demo@example.com', 'admin', true, now(), now() from families");
+if (await rowCount(users)) { console.error("This database already has data; refusing to add more."); process.exit(1); }
+const [family] = await db.insert(families).values({ name: "Demo household", currency: "SGD", locale: "en", country: "SG", date_format: "%d/%m/%Y", ...stamps() }).returning({ id: families.id });
+await db.insert(users).values({ family_id: family!.id, first_name: "Alex", last_name: "Tan", email: "demo@example.com", role: "admin", active: true, ...stamps() });
 
 // categories: [name, colour, icon, children]
 const spend = [
@@ -105,4 +107,5 @@ for (const month of [iso(new Date(today.getFullYear(), today.getMonth() - 1, 1))
     categories: Object.entries(budget).map(([name, budgeted_spending]) => ({ category_id: cat[name], budgeted_spending })),
   });
 }
-console.log("Seeded:", sql("select count(*) from account_entries"), "entries across 5 accounts");
+console.log("Seeded:", await rowCount(account_entries), "entries across 5 accounts");
+await pool.end();

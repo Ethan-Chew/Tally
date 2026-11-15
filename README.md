@@ -4,7 +4,7 @@
 
 Tally is a slimmed-down, single-user rewrite of [Maybe Finance](https://github.com/maybe-finance/maybe) as a plain web app with a minimal light UI:
 
-- **Backend:** Fastify 5 + TypeScript, raw SQL via `pg`, Zod validation
+- **Backend:** Fastify 5 + TypeScript, Drizzle ORM on `pg` (no hand-written SQL), Zod validation
 - **Frontend:** React 19 + Vite + TypeScript, TanStack Query, Tailwind v4, Recharts
 - **Database:** your existing Maybe Postgres database, used **as is**. There are no migrations and no data conversion: it reads and writes the original Rails tables (`accounts`, `account_entries`, `account_balances`, `budgets`, ...), so a `pg_dump` from the old app drops straight in.
 
@@ -26,7 +26,7 @@ Tally is a slimmed-down, single-user rewrite of [Maybe Finance](https://github.c
 
 </details>
 
-The screenshots use made-up data (`scripts/demo-seed.mjs`), not real accounts.
+The screenshots use made-up data (`scripts/demo-seed.mts`), not real accounts.
 
 ## Run it
 
@@ -101,18 +101,24 @@ Investment **holdings and trades already in your data are shown read-only**; bal
 ## Layout
 
 ```
-server/src/   index.ts, owner.ts, db.ts, csv.ts, balances.ts (balance recompute), fx.ts (SQL conversion),
-              recurring.ts (bill detection), suggest.ts (category suggestions), routes/*
-web/src/      App.tsx, pages/*, components/*, ranges.ts (date ranges)
-scripts/      itest.mjs, import.itest.mjs (API integration tests; run against a COPY of your DB),
-              csv.test.ts, recurring.test.ts (unit tests), db/* (backup and restore),
-              demo-seed.mjs, screenshots.mjs (made-up data and the README screenshots)
+server/src/
+  index.ts      the app: plugins, error handling, static files
+  owner.ts      every request acts as the one user in the database
+  db/           client.ts (connection), schema.ts (the tables, as Drizzle definitions)
+  routes/       one file per area of the API (accounts, entries, budgets, ...): request in, response out
+  services/     what routes share: balances (recompute), ledger (the transactions that count), fx (currency conversion),
+                recurring, suggest, accounts, entries, categories
+  lib/          no database: csv parsing, recurring-bill detection, dates, validation helpers
+web/src/        App.tsx, pages/*, components/*, ranges.ts (date ranges)
+tests/          csv.test.ts, recurring.test.ts (unit tests: `npm test`),
+                api.itest.mjs, import.itest.mjs (API integration tests; run against a COPY of your DB)
+scripts/        db/* (backup and restore), demo-seed.mts, screenshots.mjs (made-up data and the README screenshots)
 deploy/       compose.pi.yml, core-postgres.yml, update.sh (see docs/SELF-HOSTING.md)
 docs/         DATABASE.md, SELF-HOSTING.md
 .github/      workflows/image.yml (builds the Docker image)
 ```
 
-Checks: `npm run typecheck` (both packages), `npx tsx scripts/csv.test.ts`, `npx tsx scripts/recurring.test.ts`.
+Checks: `npm run typecheck` (both packages) and `npm test`.
 
 ## Contributing, security, license
 

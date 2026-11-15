@@ -1,7 +1,7 @@
 // Run: npx tsx scripts/recurring.test.ts
 import assert from "node:assert/strict";
-import { addMonths, detectRecurring, dueDates, normaliseName, type Txn } from "../server/src/recurring.ts";
-import { addDays } from "../server/src/util.ts";
+import { addMonths, detectRecurring, dueDates, normaliseName, type Txn } from "../server/src/lib/recurring.ts";
+import { addDays } from "../server/src/lib/util.ts";
 
 const eq = (a: unknown, b: unknown, m: string) => { assert.deepEqual(a, b, m); console.log("PASS", m); };
 const tx = (date: string, amount: number, name: string, merchant: string | null = null): Txn => ({ date, amount, name, merchant });

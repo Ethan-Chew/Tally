@@ -1,5 +1,5 @@
 // Integration test for POST /api/import. WRITES to the database: run it only against a COPY.
-//   API_URL=http://localhost:3001 DATABASE_URL=postgres:///maybe_test node scripts/import.itest.mjs
+//   API_URL=http://localhost:3001 DATABASE_URL=postgres:///maybe_test node tests/import.itest.mjs
 const DB=process.env.DATABASE_URL;
 if(!DB){console.error("Set DATABASE_URL to a COPY of your DB");process.exit(2)}
 import { execFileSync } from "node:child_process";

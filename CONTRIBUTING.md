@@ -8,7 +8,7 @@ Thanks for looking. Tally is a small personal-finance app, kept deliberately sli
 - **Sign convention:** an entry `amount > 0` is an outflow. Transfers and excluded entries stay out of spending and income queries. Conversion to the home currency goes through `fxJoin` / `fxRate`.
 - **No login and no third-party services** (bank sync, billing, AI). See "Deliberately left out" in the [README](README.md).
 - **Amounts go through `money()`** in the web app, so privacy mode can mask them.
-- Match the surrounding code: comment density, naming, plain SQL with `pg`, Zod on every route body.
+- Match the surrounding code: comment density, naming, Drizzle queries (no hand-written SQL; sums and currency conversion happen in TypeScript, see `services/ledger.ts`), Zod on every route body.
 
 ## Set up
 
@@ -18,20 +18,21 @@ npm run db:local:init       # a private Postgres in ~/.maybe-lite (needs: brew i
 npm run dev                 # API on :3001, web on :5173
 ```
 
-You need a database in the Maybe schema. Either restore a Maybe dump (`npm run db:import -- <file>`, see [docs/DATABASE.md](docs/DATABASE.md)) or use the demo data below.
+You need a database with the Maybe tables. Either restore a Maybe dump (`npm run db:import -- <file>`, see [docs/DATABASE.md](docs/DATABASE.md)) or use the demo data below.
 
 ### Demo data (no real finances needed)
 
-`scripts/demo-seed.mjs` fills an empty database with a made-up household: twelve months of transactions, five accounts, recurring bills, budgets.
+`scripts/demo-seed.mts` fills an empty database with a made-up household: twelve months of transactions, five accounts, recurring bills, budgets. The empty tables come from the Drizzle schema (`server/src/db/schema.ts`), so no Maybe dump is needed.
 
 ```bash
-createdb maybe_demo && pg_dump -s --no-owner "$SCHEMA_SOURCE_URL" | psql maybe_demo   # schema only, from any Maybe-schema database
+createdb tally_demo
+(cd server && SCHEMA_URL=postgres:///tally_demo npx drizzle-kit push)     # creates the tables in the EMPTY database
 npm run build
-DATABASE_URL=postgres:///maybe_demo PORT=3003 npm start &
-DATABASE_URL=postgres:///maybe_demo API_URL=http://localhost:3003 node scripts/demo-seed.mjs
+DATABASE_URL=postgres:///tally_demo PORT=3003 npm start &
+DATABASE_URL=postgres:///tally_demo API_URL=http://localhost:3003 npx tsx scripts/demo-seed.mts
 ```
 
-The seed refuses to run if the database already has users, so it can't be pointed at real data by accident.
+Two guards against touching real data: `drizzle-kit push` only reads `SCHEMA_URL` (never `DATABASE_URL`), and the seed refuses to run if the database already has users. **Never point `SCHEMA_URL` at a real Maybe database**: the schema file lists only the columns Tally uses, and push would try to reshape the database to match it.
 
 ## Checks
 
@@ -39,11 +40,10 @@ Run these before opening a pull request:
 
 ```bash
 npm run typecheck
-npx tsx scripts/csv.test.ts
-npx tsx scripts/recurring.test.ts
+npm test
 ```
 
-`scripts/itest.mjs` and `scripts/import.itest.mjs` exercise the API and **write to the database**. Only run them against a copy (`createdb -T <db> maybe_test`), never your real data.
+`tests/api.itest.mjs` and `tests/import.itest.mjs` exercise the API and **write to the database**. Only run them against a copy (`createdb -T <db> maybe_test`), never your real data.
 
 ## Screenshots
 

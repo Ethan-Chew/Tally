@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-// Takes the screenshots in docs/screenshots from a running Tally (use the demo data from scripts/demo-seed.mjs, never your own):
+// Takes the screenshots in docs/screenshots from a running Tally (use the demo data from scripts/demo-seed.mts, never your own):
 //   API_URL=http://localhost:3003 node scripts/screenshots.mjs [light|dark]
 // Needs Google Chrome (set CHROME=/path/to/chrome if it is somewhere else) and Node 22+.
 const B = process.env.API_URL ?? "http://localhost:3003";
