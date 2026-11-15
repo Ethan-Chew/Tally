@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { learnCategories, suggestCategory } from "../suggest.js";
-import { parse } from "../util.js";
+import { parse } from "../lib/util.js";
+import { learnCategories, suggestCategory } from "../services/suggest.js";
 
 export async function suggestRoutes(app: FastifyInstance) {
   /** The category past transactions with the same description or merchant were filed under, if there is a clear answer. */

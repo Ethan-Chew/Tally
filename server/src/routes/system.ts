@@ -3,9 +3,12 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { count } from "drizzle-orm";
+import type { PgTable } from "drizzle-orm/pg-core";
 import type { FastifyInstance } from "fastify";
-import { one } from "../db.js";
-import { HttpError } from "../util.js";
+import { db } from "../db/client.js";
+import { account_entries, account_transactions, accounts } from "../db/schema.js";
+import { HttpError } from "../lib/util.js";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../..");
 const expand = (p: string) => p.replace(/^~(?=$|\/)/, homedir());
@@ -19,6 +22,8 @@ function listBackups(dir: string) {
     .sort((a, b) => b.modified.localeCompare(a.modified));
 }
 
+const rowCount = async (table: PgTable) => (await db.select({ n: count() }).from(table))[0]!.n;
+
 /** Where the data lives, and one-click backups. Never exposes the password. */
 export async function systemRoutes(app: FastifyInstance) {
   app.get("/api/system", async () => {
@@ -27,16 +32,11 @@ export async function systemRoutes(app: FastifyInstance) {
       const u = new URL(process.env.DATABASE_URL ?? "");
       host = u.hostname; port = u.port || "5432"; name = u.pathname.replace(/^\//, ""); user = decodeURIComponent(u.username);
     } catch { /* leave as unknown */ }
-    const info = await one<any>(
-      `SELECT pg_database_size(current_database())::bigint AS size, current_setting('server_version') AS version,
-              (SELECT count(*) FROM accounts)::int AS accounts, (SELECT count(*) FROM account_transactions)::int AS transactions,
-              (SELECT count(*) FROM account_entries)::int AS entries`,
-    );
     const dir = backupDir();
     const backups = listBackups(dir);
     return {
-      database: { host, port, name, user, local: ["localhost", "127.0.0.1", "::1"].includes(host), size: info.size, version: info.version },
-      counts: { accounts: info.accounts, transactions: info.transactions, entries: info.entries },
+      database: { host, port, name, user, local: ["localhost", "127.0.0.1", "::1"].includes(host) },
+      counts: { accounts: await rowCount(accounts), transactions: await rowCount(account_transactions), entries: await rowCount(account_entries) },
       backups: { dir, mirror: process.env.BACKUP_MIRROR_DIR ? expand(process.env.BACKUP_MIRROR_DIR) : null, keep: Number(process.env.BACKUP_KEEP ?? 14), count: backups.length, latest: backups.slice(0, 5) },
     };
   });

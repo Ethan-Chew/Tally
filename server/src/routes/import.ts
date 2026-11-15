@@ -1,12 +1,16 @@
 import { randomUUID } from "node:crypto";
+import { and, eq, gte, lte } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { NOW, query, tx } from "../db.js";
-import { recomputeAccount } from "../balances.js";
-import { guessMapping, inferDateFormat, parseAmount, parseCsv, parseDate } from "../csv.js";
-import { learnCategories, suggestCategory } from "../suggest.js";
-import { HttpError, parse, uuid } from "../util.js";
-import { ownedAccount } from "./accounts.js";
+import { db, stamps } from "../db/client.js";
+import { account_entries as e, account_transactions as t, categories } from "../db/schema.js";
+import { guessMapping, inferDateFormat, parseAmount, parseCsv, parseDate } from "../lib/csv.js";
+import { HttpError, parse, uuid } from "../lib/util.js";
+import { ownedAccount } from "../services/accounts.js";
+import { recomputeAccount } from "../services/balances.js";
+import { learnCategories, suggestCategory } from "../services/suggest.js";
+
+const CHUNK = 500; // rows per insert statement
 
 const mappingSchema = z.object({
   date: z.string().min(1),
@@ -55,7 +59,7 @@ export async function importRoutes(app: FastifyInstance) {
     const idx = (c?: string) => (c ? headers.indexOf(c) : -1);
     const iDate = idx(m.date), iName = idx(m.name), iAmt = idx(m.amount), iDeb = idx(m.debit), iCred = idx(m.credit), iCat = idx(m.category), iNotes = idx(m.notes);
 
-    const cats = await query<{ id: string; name: string }>("SELECT id, name FROM categories WHERE family_id = $1", [req.user.familyId]);
+    const cats = await db.select({ id: categories.id, name: categories.name }).from(categories).where(eq(categories.family_id, req.user.familyId));
     const catByName = new Map(cats.map((c) => [c.name.trim().toLowerCase(), c.id]));
 
     const dateFormat = b.date_format === "auto" ? inferDateFormat(data.map((r) => r[iDate] ?? "")) : b.date_format;
@@ -90,13 +94,12 @@ export async function importRoutes(app: FastifyInstance) {
     let duplicates = 0;
     if (b.skip_duplicates && parsed.length) {
       const dates = parsed.map((p) => p.date).sort();
-      const existing = await query<{ date: string; amount: number; name: string }>(
-        `SELECT date::text, amount, name FROM account_entries
-         WHERE account_id = $1 AND entryable_type = 'Account::Transaction' AND date BETWEEN $2 AND $3`,
-        [acct.id, dates[0], dates[dates.length - 1]],
-      );
+      const existing = await db
+        .select({ date: e.date, amount: e.amount, name: e.name })
+        .from(e)
+        .where(and(eq(e.account_id, acct.id), eq(e.entryable_type, "Account::Transaction"), gte(e.date, dates[0]!), lte(e.date, dates[dates.length - 1]!)));
       const seen = new Map<string, number>();
-      for (const e of existing) seen.set(key(e.date, e.amount, e.name), (seen.get(key(e.date, e.amount, e.name)) ?? 0) + 1);
+      for (const x of existing) { const k = key(x.date!, x.amount ?? 0, x.name); seen.set(k, (seen.get(k) ?? 0) + 1); }
       toImport = parsed.filter((p) => {
         const k = key(p.date, p.amount, p.name);
         const n = seen.get(k) ?? 0;
@@ -125,35 +128,23 @@ export async function importRoutes(app: FastifyInstance) {
     if (!b.commit) return { ...summary, imported: 0 };
     if (!toImport.length) throw new HttpError(400, "Nothing to import");
 
-    await tx(async (c) => {
+    await db.transaction(async (tx) => {
       if (b.create_categories) {
         for (const name of unknownCats) {
           const first = toImport.find((p) => p.category === name)!;
-          const created = await query<{ id: string }>(
-            `INSERT INTO categories (family_id, name, color, classification, lucide_icon, created_at, updated_at)
-             VALUES ($1, $2, '#737373', $3, 'shapes', ${NOW}, ${NOW}) RETURNING id`,
-            [req.user.familyId, name, first.amount > 0 ? "expense" : "income"],
-            c,
-          );
-          catByName.set(name.toLowerCase(), created[0]!.id);
+          const [created] = await tx.insert(categories).values({ family_id: req.user.familyId, name, color: "#737373", classification: first.amount > 0 ? "expense" : "income", lucide_icon: "shapes", ...stamps() }).returning({ id: categories.id });
+          catByName.set(name.toLowerCase(), created!.id);
         }
       }
-      // ids are generated here so both tables can be bulk-inserted in one statement each
-      const ids = toImport.map(() => randomUUID());
-      await query(
-        `INSERT INTO account_transactions (id, category_id, created_at, updated_at)
-         SELECT i, cat, ${NOW}, ${NOW} FROM unnest($1::uuid[], $2::uuid[]) AS t(i, cat)`,
-        [ids, toImport.map((p) => catByName.get(p.category.toLowerCase()) ?? suggested.get(p) ?? null)],
-        c,
-      );
-      await query(
-        `INSERT INTO account_entries (account_id, entryable_type, entryable_id, amount, currency, date, name, notes, excluded, created_at, updated_at)
-         SELECT $1, 'Account::Transaction', t.i, t.a, $2, t.d, t.n, NULLIF(t.o, ''), false, ${NOW}, ${NOW}
-         FROM unnest($3::uuid[], $4::numeric[], $5::date[], $6::text[], $7::text[]) AS t(i, a, d, n, o)`,
-        [acct.id, acct.currency, ids, toImport.map((p) => p.amount), toImport.map((p) => p.date), toImport.map((p) => p.name), toImport.map((p) => p.notes)],
-        c,
-      );
-      await recomputeAccount(c, acct.id);
+      // ids are generated here so each transaction row and its entry can be inserted in bulk
+      const now = stamps();
+      const rows = toImport.map((p) => ({ id: randomUUID(), p }));
+      for (let i = 0; i < rows.length; i += CHUNK) {
+        const chunk = rows.slice(i, i + CHUNK);
+        await tx.insert(t).values(chunk.map(({ id, p }) => ({ id, category_id: catByName.get(p.category.toLowerCase()) ?? suggested.get(p) ?? null, ...now })));
+        await tx.insert(e).values(chunk.map(({ id, p }) => ({ account_id: acct.id, entryable_type: "Account::Transaction", entryable_id: id, amount: p.amount, currency: acct.currency, date: p.date, name: p.name, notes: p.notes || null, excluded: false, ...now })));
+      }
+      await recomputeAccount(tx, acct.id);
     });
     return { ...summary, imported: toImport.length };
   });

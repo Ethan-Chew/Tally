@@ -14,6 +14,7 @@
     "build": "npm run build -w web && npm run build -w server",
     "start": "npm run start -w server",
     "typecheck": "npm run typecheck -w server && npm run typecheck -w web",
+    "test": "tsx tests/csv.test.ts && tsx tests/recurring.test.ts",
     "db:local:init": "bash scripts/db/local-db.sh init",
     "db:local:start": "bash scripts/db/local-db.sh start",
     "db:local:stop": "bash scripts/db/local-db.sh stop",

@@ -1,6 +1,8 @@
+import { asc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
-import { one } from "./db.js";
-import { HttpError } from "./util.js";
+import { db } from "./db/client.js";
+import { families, users } from "./db/schema.js";
+import { HttpError } from "./lib/util.js";
 
 /**
  * There are no user accounts: this is a single-person app. Every request acts as the
@@ -25,12 +27,13 @@ declare module "fastify" {
 export function registerOwner(app: FastifyInstance) {
   app.addHook("preHandler", async (req) => {
     if (!req.url.startsWith("/api/") || req.url === "/api/health") return;
-    const u = await one<any>(
-      `SELECT u.id, u.family_id, u.email, u.first_name, u.last_name, f.currency
-       FROM users u JOIN families f ON f.id = u.family_id
-       ORDER BY u.created_at LIMIT 1`,
-    );
+    const [u] = await db
+      .select({ id: users.id, familyId: users.family_id, email: users.email, firstName: users.first_name, lastName: users.last_name, currency: families.currency })
+      .from(users)
+      .innerJoin(families, eq(families.id, users.family_id))
+      .orderBy(asc(users.created_at))
+      .limit(1);
     if (!u) throw new HttpError(500, "No user/family found in the database. Restore your Maybe dump first.");
-    req.user = { id: u.id, familyId: u.family_id, email: u.email, firstName: u.first_name, lastName: u.last_name, currency: u.currency ?? "USD" };
+    req.user = { ...u, currency: u.currency ?? "USD" };
   });
 }

@@ -1,44 +1,41 @@
+import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { NOW, one, query, tx } from "../db.js";
-import { fxJoin, fxRate } from "../fx.js";
-import { recomputeAccount } from "../balances.js";
-import { addDays, HttpError, isoDate, parse, today, uuid } from "../util.js";
+import { db, stamps } from "../db/client.js";
+import * as s from "../db/schema.js";
+import { addDays, isoDate, parse, today } from "../lib/util.js";
+import { ACCOUNT_TABLES, classify, insertValuation, ownedAccount, type AccountType } from "../services/accounts.js";
+import { recomputeAccount } from "../services/balances.js";
+import { detachTransactions, ENTRY_TABLES } from "../services/entries.js";
+import { loadFx } from "../services/fx.js";
 
-/** accountable_type -> backing table (delegated type, as in the original schema) */
-export const ACCOUNT_TYPES = {
-  Depository: "depositories",
-  Investment: "investments",
-  Crypto: "cryptos",
-  Property: "properties",
-  Vehicle: "vehicles",
-  OtherAsset: "other_assets",
-  CreditCard: "credit_cards",
-  Loan: "loans",
-  OtherLiability: "other_liabilities",
-} as const;
-
-const typeEnum = z.enum(Object.keys(ACCOUNT_TYPES) as [keyof typeof ACCOUNT_TYPES, ...(keyof typeof ACCOUNT_TYPES)[]]);
-
-export async function ownedAccount(familyId: string, id: string) {
-  const a = await one<any>("SELECT * FROM accounts WHERE id = $1 AND family_id = $2", [id, familyId]);
-  if (!a) throw new HttpError(404, "Account not found");
-  return a;
-}
+const typeEnum = z.enum(Object.keys(ACCOUNT_TABLES) as [AccountType, ...AccountType[]]);
+const a = s.accounts;
+const b = s.account_balances;
 
 export async function accountRoutes(app: FastifyInstance) {
   app.get("/api/accounts", async (req) => {
     const cur = req.user.currency;
-    const rows = await query<any>(
-      `SELECT a.id, a.name, a.accountable_type, a.subtype, a.classification, a.balance, a.currency, a.is_active,
-              a.balance * ${fxRate("fx")} AS balance_converted, ${fxRate("fx")} AS rate,
-              (SELECT b.balance FROM account_balances b WHERE b.account_id = a.id AND b.date <= current_date - 30 ORDER BY b.date DESC LIMIT 1) AS balance_30d_ago,
-              (SELECT array_agg(b.balance::float8 ORDER BY b.date) FROM account_balances b WHERE b.account_id = a.id AND b.date > current_date - 30) AS spark
-       FROM accounts a ${fxJoin("fx", "a.currency", "current_date", "$2")}
-       WHERE a.family_id = $1
-       ORDER BY a.is_active DESC, a.classification, a.balance * ${fxRate("fx")} DESC`,
-      [req.user.familyId, cur],
-    );
+    const now = today();
+    const monthAgo = addDays(now, -30);
+    const fx = await loadFx(cur);
+    const list = await db
+      .select({ id: a.id, name: a.name, accountable_type: a.accountable_type, subtype: a.subtype, balance: a.balance, currency: a.currency, is_active: a.is_active })
+      .from(a)
+      .where(eq(a.family_id, req.user.familyId));
+    const ids = list.map((x) => x.id);
+    // the last 30 days of balances, for the sparkline
+    const recent = ids.length ? await db.select({ account_id: b.account_id, balance: b.balance }).from(b).where(and(inArray(b.account_id, ids), gt(b.date, monthAgo))).orderBy(asc(b.date)) : [];
+    const spark = new Map<string, number[]>();
+    for (const r of recent) spark.set(r.account_id, [...(spark.get(r.account_id) ?? []), r.balance]);
+    const before = await Promise.all(ids.map((id) => db.select({ balance: b.balance }).from(b).where(and(eq(b.account_id, id), lte(b.date, monthAgo))).orderBy(desc(b.date)).limit(1)));
+
+    const rows = list
+      .map((x, i) => {
+        const rate = fx.rate(x.currency, now);
+        return { ...x, classification: classify(x.accountable_type), balance_converted: (x.balance ?? 0) * rate, rate, balance_30d_ago: before[i]![0]?.balance ?? null, spark: spark.get(x.id) ?? null };
+      })
+      .sort((x, y) => Number(y.is_active) - Number(x.is_active) || x.classification.localeCompare(y.classification) || y.balance_converted - x.balance_converted);
     let assets = 0;
     let liabilities = 0;
     for (const r of rows) {
@@ -51,35 +48,31 @@ export async function accountRoutes(app: FastifyInstance) {
 
   app.get("/api/accounts/:id", async (req) => {
     const { id } = req.params as { id: string };
-    const a = await ownedAccount(req.user.familyId, id);
-    const series = await query<{ date: string; balance: number }>(
-      "SELECT date::text, balance FROM account_balances WHERE account_id = $1 ORDER BY date",
-      [id],
-    );
-    const holdings = await query<any>(
-      `SELECT h.id, s.ticker, s.name, s.logo_url, h.qty, h.price, h.amount, h.currency, h.date::text
-       FROM account_holdings h JOIN securities s ON s.id = h.security_id
-       WHERE h.account_id = $1 AND h.date = (SELECT max(date) FROM account_holdings WHERE account_id = $1) AND h.qty > 0
-       ORDER BY h.amount DESC`,
-      [id],
-    );
-    const detail = await one<any>(
-      `SELECT * FROM ${ACCOUNT_TYPES[a.accountable_type as keyof typeof ACCOUNT_TYPES]} WHERE id = $1`,
-      [a.accountable_id],
-    );
+    const acct = await ownedAccount(req.user.familyId, id);
+    const series = await db.select({ date: b.date, balance: b.balance }).from(b).where(eq(b.account_id, id)).orderBy(asc(b.date));
+    // holdings as of the latest day there are any
+    const h = s.account_holdings;
+    const [latest] = await db.select({ date: h.date }).from(h).where(eq(h.account_id, id)).orderBy(desc(h.date)).limit(1);
+    const holdings = latest?.date
+      ? await db
+          .select({ id: h.id, ticker: s.securities.ticker, name: s.securities.name, logo_url: s.securities.logo_url, qty: h.qty, price: h.price, amount: h.amount, currency: h.currency, date: h.date })
+          .from(h)
+          .innerJoin(s.securities, eq(s.securities.id, h.security_id))
+          .where(and(eq(h.account_id, id), eq(h.date, latest.date), gt(h.qty, 0)))
+          .orderBy(desc(h.amount))
+      : [];
     return {
       account: {
-        id: a.id, name: a.name, accountable_type: a.accountable_type, subtype: a.subtype,
-        classification: a.classification, balance: a.balance, currency: a.currency, is_active: a.is_active,
+        id: acct.id, name: acct.name, accountable_type: acct.accountable_type, subtype: acct.subtype,
+        classification: classify(acct.accountable_type), balance: acct.balance, currency: acct.currency, is_active: acct.is_active,
       },
-      details: detail ?? {},
       series,
       holdings,
     };
   });
 
   app.post("/api/accounts", async (req) => {
-    const b = parse(
+    const body = parse(
       z.object({
         name: z.string().trim().min(1),
         type: typeEnum,
@@ -90,24 +83,17 @@ export async function accountRoutes(app: FastifyInstance) {
       }),
       req.body,
     );
-    const currency = (b.currency ?? req.user.currency).toUpperCase();
-    return tx(async (c) => {
-      const table = ACCOUNT_TYPES[b.type];
-      const detail = await one<{ id: string }>(
-        `INSERT INTO ${table} (created_at, updated_at) VALUES (${NOW}, ${NOW}) RETURNING id`,
-        [],
-        c,
-      );
-      // `classification` is a generated column derived from accountable_type, so it is never written.
-      const acct = await one<{ id: string }>(
-        `INSERT INTO accounts (family_id, name, accountable_type, accountable_id, subtype, balance, cash_balance, currency, is_active, created_at, updated_at)
-         VALUES ($1, $2, $3, $4, $5, 0, 0, $6, true, ${NOW}, ${NOW}) RETURNING id`,
-        [req.user.familyId, b.name, b.type, detail!.id, b.subtype ?? null, currency],
-        c,
-      );
+    const currency = (body.currency ?? req.user.currency).toUpperCase();
+    return db.transaction(async (tx) => {
+      const table = ACCOUNT_TABLES[body.type];
+      const [detail] = await tx.insert(table).values(stamps()).returning({ id: table.id });
+      const [acct] = await tx
+        .insert(a)
+        .values({ family_id: req.user.familyId, name: body.name, accountable_type: body.type, accountable_id: detail!.id, subtype: body.subtype ?? null, balance: 0, cash_balance: 0, currency, is_active: true, ...stamps() })
+        .returning({ id: a.id });
       // Dated the day before by default: a valuation overrides that day's flows, so same-day transactions still count.
-      await insertValuation(c, acct!.id, currency, b.date ?? addDays(today(), -1), b.balance, "Opening balance");
-      await recomputeAccount(c, acct!.id);
+      await insertValuation(tx, acct!.id, currency, body.date ?? addDays(today(), -1), body.balance, "Opening balance");
+      await recomputeAccount(tx, acct!.id);
       return { id: acct!.id };
     });
   });
@@ -115,49 +101,34 @@ export async function accountRoutes(app: FastifyInstance) {
   app.patch("/api/accounts/:id", async (req) => {
     const { id } = req.params as { id: string };
     await ownedAccount(req.user.familyId, id);
-    const b = parse(
+    const body = parse(
       z.object({ name: z.string().trim().min(1).optional(), subtype: z.string().nullish(), is_active: z.boolean().optional() }),
       req.body,
     );
-    await query(
-      `UPDATE accounts SET name = COALESCE($2, name), subtype = CASE WHEN $3 THEN $4 ELSE subtype END,
-              is_active = COALESCE($5, is_active), updated_at = ${NOW} WHERE id = $1`,
-      [id, b.name ?? null, "subtype" in b, b.subtype ?? null, b.is_active ?? null],
-    );
+    await db
+      .update(a)
+      .set({ name: body.name, is_active: body.is_active, ...("subtype" in body ? { subtype: body.subtype ?? null } : {}), updated_at: new Date() })
+      .where(eq(a.id, id));
     return { ok: true };
   });
 
   app.delete("/api/accounts/:id", async (req) => {
     const { id } = req.params as { id: string };
-    const a = await ownedAccount(req.user.familyId, id);
-    await tx(async (c) => {
-      const txIds = (
-        await query<{ entryable_id: string }>(
-          "SELECT entryable_id FROM account_entries WHERE account_id = $1 AND entryable_type = 'Account::Transaction'",
-          [id],
-          c,
-        )
-      ).map((r) => r.entryable_id);
-      if (txIds.length) {
-        // transfers cascade from transactions; taggings/rejected_transfers are not FK-cascaded
-        await query("DELETE FROM taggings WHERE taggable_type = 'Account::Transaction' AND taggable_id = ANY($1::uuid[])", [txIds], c);
-        await query("DELETE FROM rejected_transfers WHERE inflow_transaction_id = ANY($1::uuid[]) OR outflow_transaction_id = ANY($1::uuid[])", [txIds], c);
+    const acct = await ownedAccount(req.user.familyId, id);
+    const e = s.account_entries;
+    await db.transaction(async (tx) => {
+      const entries = await tx.select({ type: e.entryable_type, entryable_id: e.entryable_id }).from(e).where(eq(e.account_id, id));
+      const rowIds = (type: string) => entries.filter((x) => x.type === type).map((x) => x.entryable_id!);
+      await detachTransactions(tx, rowIds("Account::Transaction"));
+      await tx.delete(e).where(eq(e.account_id, id));
+      for (const [type, table] of Object.entries(ENTRY_TABLES)) {
+        if (rowIds(type).length) await tx.delete(table).where(inArray(table.id, rowIds(type)));
       }
-      for (const [type, table] of [
-        ["Account::Transaction", "account_transactions"],
-        ["Account::Valuation", "account_valuations"],
-        ["Account::Trade", "account_trades"],
-      ] as const) {
-        const removed = await query<{ entryable_id: string }>(
-          "DELETE FROM account_entries WHERE account_id = $1 AND entryable_type = $2 RETURNING entryable_id",
-          [id, type],
-          c,
-        );
-        if (removed.length) await query(`DELETE FROM ${table} WHERE id = ANY($1::uuid[])`, [removed.map((r) => r.entryable_id)], c);
-      }
-      await query("DELETE FROM account_holdings WHERE account_id = $1", [id], c);
-      await query("DELETE FROM accounts WHERE id = $1", [id], c); // balances cascade
-      await query(`DELETE FROM ${ACCOUNT_TYPES[a.accountable_type as keyof typeof ACCOUNT_TYPES]} WHERE id = $1`, [a.accountable_id], c);
+      await tx.delete(s.account_holdings).where(eq(s.account_holdings.account_id, id));
+      await tx.delete(b).where(eq(b.account_id, id));
+      await tx.delete(a).where(eq(a.id, id));
+      const table = ACCOUNT_TABLES[acct.accountable_type as AccountType];
+      if (table && acct.accountable_id) await tx.delete(table).where(eq(table.id, acct.accountable_id));
     });
     return { ok: true };
   });
@@ -165,33 +136,15 @@ export async function accountRoutes(app: FastifyInstance) {
   /** Set the balance of an account on a date (one valuation per date, upserted). */
   app.post("/api/accounts/:id/valuations", async (req) => {
     const { id } = req.params as { id: string };
-    const a = await ownedAccount(req.user.familyId, id);
-    const b = parse(z.object({ date: isoDate, amount: z.number() }), req.body);
-    await tx(async (c) => {
-      const existing = await one<{ id: string }>(
-        "SELECT id FROM account_entries WHERE account_id = $1 AND entryable_type = 'Account::Valuation' AND date = $2",
-        [id, b.date],
-        c,
-      );
-      if (existing) {
-        await query(`UPDATE account_entries SET amount = $2, updated_at = ${NOW} WHERE id = $1`, [existing.id, b.amount], c);
-      } else {
-        await insertValuation(c, id, a.currency, b.date, b.amount, "Rebalance");
-      }
-      await recomputeAccount(c, id);
+    const acct = await ownedAccount(req.user.familyId, id);
+    const body = parse(z.object({ date: isoDate, amount: z.number() }), req.body);
+    const e = s.account_entries;
+    await db.transaction(async (tx) => {
+      const [existing] = await tx.select({ id: e.id }).from(e).where(and(eq(e.account_id, id), eq(e.entryable_type, "Account::Valuation"), eq(e.date, body.date)));
+      if (existing) await tx.update(e).set({ amount: body.amount, updated_at: new Date() }).where(eq(e.id, existing.id));
+      else await insertValuation(tx, id, acct.currency, body.date, body.amount, "Rebalance");
+      await recomputeAccount(tx, id);
     });
     return { ok: true };
   });
 }
-
-export async function insertValuation(c: import("pg").PoolClient, accountId: string, currency: string, date: string, amount: number, name: string) {
-  const v = await one<{ id: string }>(`INSERT INTO account_valuations (created_at, updated_at) VALUES (${NOW}, ${NOW}) RETURNING id`, [], c);
-  await query(
-    `INSERT INTO account_entries (account_id, entryable_type, entryable_id, amount, currency, date, name, excluded, created_at, updated_at)
-     VALUES ($1, 'Account::Valuation', $2, $3, $4, $5, $6, false, ${NOW}, ${NOW})`,
-    [accountId, v!.id, amount, currency, date, name],
-    c,
-  );
-}
-
-export { uuid };

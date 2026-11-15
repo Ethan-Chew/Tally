@@ -5,7 +5,7 @@ import { api, qs, type EntriesResponse } from "../api";
 import { Amount } from "../components/EntryList";
 import { Icon } from "../components/Icon";
 import { CatBadge, Empty, PageSkeleton, Spinner } from "../components/ui";
-import { currentMonth, monthFromUrl, cx, fmtDate, money, monthLabel, todayStr } from "../lib";
+import { monthFromUrl, cx, fmtDate, money, monthLabel, todayStr } from "../lib";
 import { isHidden, MASK } from "../privacy";
 
 interface Day { date: string; spent: number; income: number; count: number; categories: { name: string; color: string; icon: string | null; amount: number }[] }

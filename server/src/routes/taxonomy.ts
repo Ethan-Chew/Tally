@@ -1,21 +1,30 @@
+import { and, asc, count, desc, eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { NOW, one, query, tx } from "../db.js";
-import { HttpError, parse, uuid } from "../util.js";
+import { db, stamps } from "../db/client.js";
+import { account_transactions as t, budget_categories, categories as c, merchants as m, taggings, tags } from "../db/schema.js";
+import { HttpError, parse, uuid } from "../lib/util.js";
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
+const label = (fallback: string) => z.object({ name: z.string().trim().min(1), color: color.default(fallback) });
+const labelPatch = z.object({ name: z.string().trim().min(1).optional(), color: color.optional() });
+
+/** How many rows point at each id, e.g. transactions per category. */
+async function usage(column: typeof t.category_id | typeof t.merchant_id | typeof taggings.tag_id, table: typeof t | typeof taggings) {
+  const rows = await db.select({ id: column, n: count() }).from(table).groupBy(column);
+  return new Map(rows.map((r) => [r.id, r.n]));
+}
 
 /** Categories, merchants and tags: per-family labels that transactions point at. */
 export async function taxonomyRoutes(app: FastifyInstance) {
   // ---- categories
-  app.get("/api/categories", async (req) =>
-    query(
-      `SELECT c.id, c.name, c.color, c.classification, c.lucide_icon, c.parent_id,
-              (SELECT count(*)::int FROM account_transactions t WHERE t.category_id = c.id) AS usage
-       FROM categories c WHERE c.family_id = $1 ORDER BY c.classification DESC, c.name`,
-      [req.user.familyId],
-    ),
-  );
+  app.get("/api/categories", async (req) => {
+    const used = await usage(t.category_id, t);
+    const rows = await db
+      .select({ id: c.id, name: c.name, color: c.color, classification: c.classification, lucide_icon: c.lucide_icon, parent_id: c.parent_id })
+      .from(c).where(eq(c.family_id, req.user.familyId)).orderBy(desc(c.classification), asc(c.name));
+    return rows.map((r) => ({ ...r, usage: used.get(r.id) ?? 0 }));
+  });
 
   const categoryBody = z.object({
     name: z.string().trim().min(1),
@@ -27,100 +36,81 @@ export async function taxonomyRoutes(app: FastifyInstance) {
 
   app.post("/api/categories", async (req) => {
     const b = parse(categoryBody, req.body);
-    const r = await one<{ id: string }>(
-      `INSERT INTO categories (family_id, name, color, classification, lucide_icon, parent_id, created_at, updated_at)
-       VALUES ($1, $2, $3, $4, $5, $6, ${NOW}, ${NOW}) RETURNING id`,
-      [req.user.familyId, b.name, b.color, b.classification, b.lucide_icon, b.parent_id ?? null],
-    );
+    const [r] = await db.insert(c).values({ family_id: req.user.familyId, name: b.name, color: b.color, classification: b.classification, lucide_icon: b.lucide_icon, parent_id: b.parent_id ?? null, ...stamps() }).returning({ id: c.id });
     return { id: r!.id };
   });
 
   app.patch("/api/categories/:id", async (req) => {
     const { id } = req.params as { id: string };
     const b = parse(categoryBody.partial(), req.body);
-    await query(
-      `UPDATE categories SET name = COALESCE($3, name), color = COALESCE($4, color), classification = COALESCE($5, classification),
-              lucide_icon = COALESCE($6, lucide_icon), updated_at = ${NOW} WHERE id = $1 AND family_id = $2`,
-      [id, req.user.familyId, b.name ?? null, b.color ?? null, b.classification ?? null, b.lucide_icon ?? null],
-    );
+    await db.update(c).set({ name: b.name, color: b.color, classification: b.classification, lucide_icon: b.lucide_icon, updated_at: new Date() }).where(and(eq(c.id, id), eq(c.family_id, req.user.familyId)));
     return { ok: true };
   });
 
   app.delete("/api/categories/:id", async (req) => {
     const { id } = req.params as { id: string };
-    await tx(async (c) => {
-      // budget_categories has no ON DELETE rule; transactions are nulled by the FK
-      await query("DELETE FROM budget_categories WHERE category_id = $1", [id], c);
-      await query("UPDATE categories SET parent_id = NULL WHERE parent_id = $1", [id], c);
-      await query("DELETE FROM categories WHERE id = $1 AND family_id = $2", [id, req.user.familyId], c);
+    await db.transaction(async (tx) => {
+      const [owned] = await tx.select({ id: c.id }).from(c).where(and(eq(c.id, id), eq(c.family_id, req.user.familyId)));
+      if (!owned) return;
+      // its budget lines go, its sub-categories become top-level, and its transactions become uncategorized
+      await tx.delete(budget_categories).where(eq(budget_categories.category_id, id));
+      await tx.update(c).set({ parent_id: null }).where(eq(c.parent_id, id));
+      await tx.update(t).set({ category_id: null }).where(eq(t.category_id, id));
+      await tx.delete(c).where(eq(c.id, id));
     });
     return { ok: true };
   });
 
   // ---- merchants
-  app.get("/api/merchants", async (req) =>
-    query(
-      `SELECT m.id, m.name, m.color, (SELECT count(*)::int FROM account_transactions t WHERE t.merchant_id = m.id) AS usage
-       FROM merchants m WHERE m.family_id = $1 ORDER BY m.name`,
-      [req.user.familyId],
-    ),
-  );
+  app.get("/api/merchants", async (req) => {
+    const used = await usage(t.merchant_id, t);
+    const rows = await db.select({ id: m.id, name: m.name, color: m.color }).from(m).where(eq(m.family_id, req.user.familyId)).orderBy(asc(m.name));
+    return rows.map((r) => ({ ...r, usage: used.get(r.id) ?? 0 }));
+  });
   app.post("/api/merchants", async (req) => {
-    const b = parse(z.object({ name: z.string().trim().min(1), color: color.default("#e99537") }), req.body);
-    const r = await one<{ id: string }>(
-      `INSERT INTO merchants (family_id, name, color, created_at, updated_at) VALUES ($1, $2, $3, ${NOW}, ${NOW}) RETURNING id`,
-      [req.user.familyId, b.name, b.color],
-    );
+    const b = parse(label("#e99537"), req.body);
+    const [r] = await db.insert(m).values({ family_id: req.user.familyId, ...b, ...stamps() }).returning({ id: m.id });
     return { id: r!.id };
   });
   app.patch("/api/merchants/:id", async (req) => {
-    const b = parse(z.object({ name: z.string().trim().min(1).optional(), color: color.optional() }), req.body);
-    await query(
-      `UPDATE merchants SET name = COALESCE($3, name), color = COALESCE($4, color), updated_at = ${NOW} WHERE id = $1 AND family_id = $2`,
-      [(req.params as any).id, req.user.familyId, b.name ?? null, b.color ?? null],
-    );
+    const b = parse(labelPatch, req.body);
+    await db.update(m).set({ ...b, updated_at: new Date() }).where(and(eq(m.id, (req.params as { id: string }).id), eq(m.family_id, req.user.familyId)));
     return { ok: true };
   });
   app.delete("/api/merchants/:id", async (req) => {
     const { id } = req.params as { id: string };
-    await tx(async (c) => {
-      await query("UPDATE account_transactions SET merchant_id = NULL WHERE merchant_id = $1", [id], c);
-      await query("DELETE FROM merchants WHERE id = $1 AND family_id = $2", [id, req.user.familyId], c);
+    await db.transaction(async (tx) => {
+      const [owned] = await tx.select({ id: m.id }).from(m).where(and(eq(m.id, id), eq(m.family_id, req.user.familyId)));
+      if (!owned) return;
+      await tx.update(t).set({ merchant_id: null }).where(eq(t.merchant_id, id));
+      await tx.delete(m).where(eq(m.id, id));
     });
     return { ok: true };
   });
 
   // ---- tags
-  app.get("/api/tags", async (req) =>
-    query(
-      `SELECT g.id, g.name, g.color, (SELECT count(*)::int FROM taggings x WHERE x.tag_id = g.id) AS usage
-       FROM tags g WHERE g.family_id = $1 ORDER BY g.name`,
-      [req.user.familyId],
-    ),
-  );
+  app.get("/api/tags", async (req) => {
+    const used = await usage(taggings.tag_id, taggings);
+    const rows = await db.select({ id: tags.id, name: tags.name, color: tags.color }).from(tags).where(eq(tags.family_id, req.user.familyId)).orderBy(asc(tags.name));
+    return rows.map((r) => ({ ...r, usage: used.get(r.id) ?? 0 }));
+  });
   app.post("/api/tags", async (req) => {
-    const b = parse(z.object({ name: z.string().trim().min(1), color: color.default("#6471eb") }), req.body);
-    const r = await one<{ id: string }>(
-      `INSERT INTO tags (family_id, name, color, created_at, updated_at) VALUES ($1, $2, $3, ${NOW}, ${NOW}) RETURNING id`,
-      [req.user.familyId, b.name, b.color],
-    );
+    const b = parse(label("#6471eb"), req.body);
+    const [r] = await db.insert(tags).values({ family_id: req.user.familyId, ...b, ...stamps() }).returning({ id: tags.id });
     return { id: r!.id };
   });
   app.patch("/api/tags/:id", async (req) => {
-    const b = parse(z.object({ name: z.string().trim().min(1).optional(), color: color.optional() }), req.body);
-    await query(
-      `UPDATE tags SET name = COALESCE($3, name), color = COALESCE($4, color), updated_at = ${NOW} WHERE id = $1 AND family_id = $2`,
-      [(req.params as any).id, req.user.familyId, b.name ?? null, b.color ?? null],
-    );
+    const b = parse(labelPatch, req.body);
+    await db.update(tags).set({ ...b, updated_at: new Date() }).where(and(eq(tags.id, (req.params as { id: string }).id), eq(tags.family_id, req.user.familyId)));
     return { ok: true };
   });
   app.delete("/api/tags/:id", async (req) => {
     const { id } = req.params as { id: string };
-    const owned = await one("SELECT 1 FROM tags WHERE id = $1 AND family_id = $2", [id, req.user.familyId]);
+    const [owned] = await db.select({ id: tags.id }).from(tags).where(and(eq(tags.id, id), eq(tags.family_id, req.user.familyId)));
     if (!owned) throw new HttpError(404, "Tag not found");
-    await tx(async (c) => {
-      await query("DELETE FROM taggings WHERE tag_id = $1", [id], c);
-      await query("DELETE FROM tags WHERE id = $1", [id], c);
+    await db.transaction(async (tx) => {
+      await tx.delete(taggings).where(eq(taggings.tag_id, id));
+      await tx.delete(tags).where(eq(tags.id, id));
     });
     return { ok: true };
   });

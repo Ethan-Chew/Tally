@@ -1,10 +1,12 @@
+import { and, eq, inArray } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { NOW, one, query, tx } from "../db.js";
-import { recomputeAccount } from "../balances.js";
-import { HttpError, isoDate, parse, uuid } from "../util.js";
-import { ownedAccount } from "./accounts.js";
-import { deleteEntries } from "./entries.js";
+import { db, stamps } from "../db/client.js";
+import { account_entries as e, account_transactions as t, accounts as a, rejected_transfers, transfers as tr } from "../db/schema.js";
+import { HttpError, isoDate, parse, uuid } from "../lib/util.js";
+import { ownedAccount } from "../services/accounts.js";
+import { recomputeAccount } from "../services/balances.js";
+import { deleteEntries } from "../services/entries.js";
 
 /** A transfer is a pair of transactions (outflow +, inflow -) linked in `transfers`. They're excluded from budgets and income/expense totals. */
 export async function transferRoutes(app: FastifyInstance) {
@@ -23,74 +25,56 @@ export async function transferRoutes(app: FastifyInstance) {
     if (b.from_account_id === b.to_account_id) throw new HttpError(400, "Choose two different accounts");
     const from = await ownedAccount(req.user.familyId, b.from_account_id);
     const to = await ownedAccount(req.user.familyId, b.to_account_id);
-    return tx(async (c) => {
-      const mk = async (acct: any, amount: number, name: string) => {
-        const t = await one<{ id: string }>(`INSERT INTO account_transactions (created_at, updated_at) VALUES (${NOW}, ${NOW}) RETURNING id`, [], c);
-        await query(
-          `INSERT INTO account_entries (account_id, entryable_type, entryable_id, amount, currency, date, name, notes, excluded, created_at, updated_at)
-           VALUES ($1, 'Account::Transaction', $2, $3, $4, $5, $6, $7, false, ${NOW}, ${NOW})`,
-          [acct.id, t!.id, amount, acct.currency, b.date, name, b.notes ?? null],
-          c,
-        );
-        return t!.id;
+    return db.transaction(async (tx) => {
+      const now = stamps(); // both halves carry the same timestamps
+      const side = async (acct: typeof from, amount: number, name: string) => {
+        const [txn] = await tx.insert(t).values(now).returning({ id: t.id });
+        await tx.insert(e).values({ account_id: acct.id, entryable_type: "Account::Transaction", entryable_id: txn!.id, amount, currency: acct.currency, date: b.date, name, notes: b.notes ?? null, excluded: false, ...now });
+        return txn!.id;
       };
-      const outflow = await mk(from, b.amount, `Transfer to ${to.name}`);
-      const inflow = await mk(to, -(b.to_amount ?? b.amount), `Transfer from ${from.name}`);
-      const tr = await one<{ id: string }>(
-        `INSERT INTO transfers (inflow_transaction_id, outflow_transaction_id, status, notes, created_at, updated_at)
-         VALUES ($1, $2, 'confirmed', $3, ${NOW}, ${NOW}) RETURNING id`,
-        [inflow, outflow, b.notes ?? null],
-        c,
-      );
-      await recomputeAccount(c, from.id);
-      await recomputeAccount(c, to.id);
-      return { id: tr!.id };
+      const outflow = await side(from, b.amount, `Transfer to ${to.name}`);
+      const inflow = await side(to, -(b.to_amount ?? b.amount), `Transfer from ${from.name}`);
+      const [link] = await tx.insert(tr).values({ inflow_transaction_id: inflow, outflow_transaction_id: outflow, status: "confirmed", notes: b.notes ?? null, ...now }).returning({ id: tr.id });
+      await recomputeAccount(tx, from.id);
+      await recomputeAccount(tx, to.id);
+      return { id: link!.id };
     });
   });
 
   // Auto-detected "pending" transfers can be confirmed...
   app.post("/api/transfers/:id/confirm", async (req) => {
-    const tr = await ownedTransfer(req.user.familyId, (req.params as any).id);
-    await query(`UPDATE transfers SET status = 'confirmed', updated_at = ${NOW} WHERE id = $1`, [tr.id]);
+    const link = await ownedTransfer(req.user.familyId, (req.params as { id: string }).id);
+    await db.update(tr).set({ status: "confirmed", updated_at: new Date() }).where(eq(tr.id, link.id));
     return { ok: true };
   });
 
   // ...or rejected: the link is removed (entries stay as ordinary transactions) and remembered so it isn't re-suggested.
   app.post("/api/transfers/:id/unlink", async (req) => {
-    const tr = await ownedTransfer(req.user.familyId, (req.params as any).id);
-    await tx(async (c) => {
-      await query("DELETE FROM transfers WHERE id = $1", [tr.id], c);
-      await query(
-        `INSERT INTO rejected_transfers (inflow_transaction_id, outflow_transaction_id, created_at, updated_at) VALUES ($1, $2, ${NOW}, ${NOW})`,
-        [tr.inflow_transaction_id, tr.outflow_transaction_id],
-        c,
-      );
+    const link = await ownedTransfer(req.user.familyId, (req.params as { id: string }).id);
+    await db.transaction(async (tx) => {
+      await tx.delete(tr).where(eq(tr.id, link.id));
+      await tx.insert(rejected_transfers).values({ inflow_transaction_id: link.inflow_transaction_id, outflow_transaction_id: link.outflow_transaction_id, ...stamps() });
     });
     return { ok: true };
   });
 
   app.delete("/api/transfers/:id", async (req) => {
-    const tr = await ownedTransfer(req.user.familyId, (req.params as any).id);
-    await tx(async (c) => {
-      const e = await query<{ id: string }>(
-        "SELECT id FROM account_entries WHERE entryable_type = 'Account::Transaction' AND entryable_id IN ($1, $2)",
-        [tr.inflow_transaction_id, tr.outflow_transaction_id],
-        c,
-      );
-      await deleteEntries(c, req.user.familyId, e.map((x) => x.id));
+    const link = await ownedTransfer(req.user.familyId, (req.params as { id: string }).id);
+    await db.transaction(async (tx) => {
+      const halves = await tx.select({ id: e.id }).from(e).where(and(eq(e.entryable_type, "Account::Transaction"), inArray(e.entryable_id, [link.inflow_transaction_id, link.outflow_transaction_id])));
+      await deleteEntries(tx, req.user.familyId, halves.map((x) => x.id));
     });
     return { ok: true };
   });
 }
 
 async function ownedTransfer(familyId: string, id: string) {
-  const tr = await one<any>(
-    `SELECT tr.* FROM transfers tr
-     JOIN account_entries e ON e.entryable_id = tr.outflow_transaction_id AND e.entryable_type = 'Account::Transaction'
-     JOIN accounts a ON a.id = e.account_id
-     WHERE tr.id = $1 AND a.family_id = $2`,
-    [id, familyId],
-  );
-  if (!tr) throw new HttpError(404, "Transfer not found");
-  return tr;
+  const [link] = await db
+    .select({ id: tr.id, inflow_transaction_id: tr.inflow_transaction_id, outflow_transaction_id: tr.outflow_transaction_id })
+    .from(tr)
+    .innerJoin(e, and(eq(e.entryable_id, tr.outflow_transaction_id), eq(e.entryable_type, "Account::Transaction")))
+    .innerJoin(a, eq(a.id, e.account_id))
+    .where(and(eq(tr.id, id), eq(a.family_id, familyId)));
+  if (!link) throw new HttpError(404, "Transfer not found");
+  return link;
 }

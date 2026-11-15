@@ -9,7 +9,7 @@ import { cx } from "../lib";
 import { getTheme, setTheme, type Theme } from "../theme";
 
 interface System {
-  database: { host: string; port: string; name: string; user: string; local: boolean; size: number; version: string };
+  database: { host: string; port: string; name: string; user: string; local: boolean };
   counts: { accounts: number; transactions: number; entries: number };
   backups: { dir: string; mirror: string | null; keep: number; count: number; latest: { name: string; size: number; modified: string }[] };
 }
@@ -86,7 +86,7 @@ export default function Settings() {
               <span className="icon-circle"><Icon name="database" /></span>
               <div className="min-w-0 flex-1">
                 <div className="text-[14px] font-medium">PostgreSQL · {sys.database.name}</div>
-                <div className="muted mt-0.5 break-all text-[13px]">{sys.database.local ? "This computer" : "Hosted"} · {sys.database.host}:{sys.database.port} · {size(sys.database.size)}</div>
+                <div className="muted mt-0.5 break-all text-[13px]">{sys.database.local ? "This computer" : "Hosted"} · {sys.database.host}:{sys.database.port}</div>
                 <div className="muted mt-0.5 text-xs">{sys.counts.accounts} accounts · {sys.counts.transactions.toLocaleString()} transactions</div>
               </div>
             </div>

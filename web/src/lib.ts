@@ -9,8 +9,6 @@ export function money(n: number, currency = "USD", opts: Intl.NumberFormatOption
   }
 }
 
-export const moneyCompact = (n: number, currency: string) => money(n, currency, { notation: "compact", maximumFractionDigits: 1 });
-
 export function fmtDate(d: string, opts: Intl.DateTimeFormatOptions = { day: "numeric", month: "short", year: "numeric" }) {
   return new Date(d + "T00:00:00").toLocaleDateString(undefined, opts);
 }

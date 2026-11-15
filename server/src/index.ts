@@ -5,9 +5,9 @@ import Fastify from "fastify";
 import compress from "@fastify/compress";
 import fastifyStatic from "@fastify/static";
 import { ZodError } from "zod";
-import { pool } from "./db.js";
+import { pool } from "./db/client.js";
 import { registerOwner } from "./owner.js";
-import { HttpError } from "./util.js";
+import { HttpError } from "./lib/util.js";
 import { accountRoutes } from "./routes/accounts.js";
 import { entryRoutes } from "./routes/entries.js";
 import { transferRoutes } from "./routes/transfers.js";
@@ -39,8 +39,9 @@ app.addContentTypeParser("application/json", { parseAs: "string" }, (_req, body,
 app.setErrorHandler((err: any, _req, reply) => {
   if (err instanceof HttpError) return reply.status(err.status).send({ error: err.message });
   if (err instanceof ZodError) return reply.status(400).send({ error: err.issues[0]?.message ?? "Invalid request" });
-  if (err?.code === "23505") return reply.status(409).send({ error: "That already exists" });
-  if (err?.code === "23503") return reply.status(409).send({ error: "That record is still in use" });
+  const pgCode = err?.code ?? err?.cause?.code; // the ORM wraps the database's error
+  if (pgCode === "23505") return reply.status(409).send({ error: "That already exists" });
+  if (pgCode === "23503") return reply.status(409).send({ error: "That record is still in use" });
   if (err?.validation || (err?.statusCode && err.statusCode < 500)) return reply.status(err.statusCode ?? 400).send({ error: err.message });
   app.log.error(err);
   return reply.status(500).send({ error: "Something went wrong" });

@@ -1,16 +1,16 @@
+import { eq } from "drizzle-orm";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { NOW, one, query } from "../db.js";
-import { parse } from "../util.js";
+import { db } from "../db/client.js";
+import { families, users } from "../db/schema.js";
+import { parse } from "../lib/util.js";
 
 export async function meRoutes(app: FastifyInstance) {
   app.get("/api/me", async (req) => {
-    const u = await one<any>(
-      `SELECT u.id, u.email, u.first_name, u.last_name, u.default_period, f.currency, f.name AS family_name, f.country
-       FROM users u JOIN families f ON f.id = u.family_id WHERE u.id = $1`,
-      [req.user.id],
-    );
-    return { user: u };
+    const [user] = await db
+      .select({ id: users.id, email: users.email, first_name: users.first_name, last_name: users.last_name, default_period: users.default_period, currency: families.currency, family_name: families.name, country: families.country })
+      .from(users).innerJoin(families, eq(families.id, users.family_id)).where(eq(users.id, req.user.id));
+    return { user };
   });
 
   app.patch("/api/me", async (req) => {
@@ -24,16 +24,15 @@ export async function meRoutes(app: FastifyInstance) {
       }),
       req.body,
     );
-    await query(
-      `UPDATE users SET first_name = CASE WHEN $2 THEN $3 ELSE first_name END, last_name = CASE WHEN $4 THEN $5 ELSE last_name END,
-              default_period = COALESCE($6, default_period), updated_at = ${NOW} WHERE id = $1`,
-      [req.user.id, "first_name" in b, b.first_name ?? null, "last_name" in b, b.last_name ?? null, b.default_period ?? null],
-    );
+    await db
+      .update(users)
+      .set({ default_period: b.default_period, ...("first_name" in b ? { first_name: b.first_name ?? null } : {}), ...("last_name" in b ? { last_name: b.last_name ?? null } : {}), updated_at: new Date() })
+      .where(eq(users.id, req.user.id));
     if (b.currency || "family_name" in b) {
-      await query(
-        `UPDATE families SET currency = COALESCE($2, currency), name = CASE WHEN $3 THEN $4 ELSE name END, updated_at = ${NOW} WHERE id = $1`,
-        [req.user.familyId, b.currency?.toUpperCase() ?? null, "family_name" in b, b.family_name ?? null],
-      );
+      await db
+        .update(families)
+        .set({ currency: b.currency?.toUpperCase(), ...("family_name" in b ? { name: b.family_name ?? null } : {}), updated_at: new Date() })
+        .where(eq(families.id, req.user.familyId));
     }
     return { ok: true };
   });
