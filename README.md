@@ -50,6 +50,17 @@ restores are covered in **[docs/DATABASE.md](docs/DATABASE.md)**. Quick referenc
 
 Running it on a server (a Raspberry Pi behind a reverse proxy, with automatic updates from GitHub) is covered in **[docs/SELF-HOSTING.md](docs/SELF-HOSTING.md)**.
 
+### Use it from Claude (MCP)
+
+Tally also ships an [MCP](https://modelcontextprotocol.io) server, so Claude Desktop, Claude Code or another MCP client can read your accounts, transactions, budgets and reports, and add transactions:
+
+```bash
+npm run build
+claude mcp add tally -e DATABASE_URL=postgres://localhost:5432/maybe_production -- node "$PWD/server/dist/mcp.js"
+```
+
+It runs over stdio (no port), and `TALLY_MCP_READ_ONLY=1` makes it read-only. The tools, the Claude Desktop and Pi setups, and the privacy notes are in **[docs/MCP.md](docs/MCP.md)**.
+
 There is **no login**: the app acts as the first user/family in your database, so your existing data just appears. Because anyone who can reach the server can read and change everything, it listens on `127.0.0.1` only by default. Don't expose it to a network (`HOST=0.0.0.0`) unless you put your own access control in front of it.
 
 ## What's in
@@ -94,7 +105,7 @@ These were reverse-engineered from your data and verified against it:
 ## Deliberately left out
 
 Features that were unfinished, or depend on paid/third-party services:
-Plaid bank sync, Stripe billing, the AI assistant / chats, data enrichment (Synth API), user accounts / login / invitations / multi-user families, impersonation, two-factor auth, security price & exchange-rate syncing, and trade entry / holdings recalculation.
+Plaid bank sync, Stripe billing, the built-in AI assistant / chats (the [MCP server](docs/MCP.md) lets an outside assistant use Tally instead), data enrichment (Synth API), user accounts / login / invitations / multi-user families, impersonation, two-factor auth, security price & exchange-rate syncing, and trade entry / holdings recalculation.
 
 Investment **holdings and trades already in your data are shown read-only**; balances for those accounts are driven by Rebalance. `exchange_rates` in your dump stops at 2025-07-23, so USD amounts use the nearest rate on/before each date (falling back to the nearest after). Add newer rows to that table (or wire up a rate source) to keep conversions current.
 
@@ -102,7 +113,9 @@ Investment **holdings and trades already in your data are shown read-only**; bal
 
 ```
 server/src/
-  index.ts      the app: plugins, error handling, static files
+  app.ts        the app: plugins, error handling, routes, static files (buildApp)
+  index.ts      starts the web server
+  mcp.ts        starts the MCP server over stdio; mcp/tools.ts defines its tools (they call the routes in-process)
   owner.ts      every request acts as the one user in the database
   db/           client.ts (connection), schema.ts (the tables, as Drizzle definitions)
   routes/       one file per area of the API (accounts, entries, budgets, ...): request in, response out
@@ -111,10 +124,10 @@ server/src/
   lib/          no database: csv parsing, recurring-bill detection, dates, validation helpers
 web/src/        App.tsx, pages/*, components/*, ranges.ts (date ranges)
 tests/          csv.test.ts, recurring.test.ts (unit tests: `npm test`),
-                api.itest.mjs, import.itest.mjs (API integration tests; run against a COPY of your DB)
+                api.itest.mjs, import.itest.mjs, mcp.itest.mts (integration tests; run against a COPY of your DB)
 scripts/        db/* (backup and restore), demo-seed.mts, screenshots.mjs (made-up data and the README screenshots)
 deploy/       compose.pi.yml, core-postgres.yml, update.sh (see docs/SELF-HOSTING.md)
-docs/         DATABASE.md, SELF-HOSTING.md
+docs/         DATABASE.md, SELF-HOSTING.md, MCP.md
 .github/      workflows/image.yml (builds the Docker image)
 ```
 
