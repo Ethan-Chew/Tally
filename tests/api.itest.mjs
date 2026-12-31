@@ -68,6 +68,27 @@ ok(put.budgeted_spending === 600 && put.categories.find(c => c.name === "Food & 
 const nov = await api("GET", "/api/budgets/2026-11");
 ok(nov.budgeted_spending === 600 && nov.categories.find(c => c.name === "Food & Drink").budgeted_spending === 350, "new month clones previous budget");
 
+// 5b. a category left out of the budget: gone from the budget, still in the reports
+const offBudget = await api("POST", "/api/categories", { name: "ITEST off budget", color: "#112233", classification: "expense", lucide_icon: "plane", in_budget: false });
+const isIn = async () => (await api("GET", "/api/categories")).find(c => c.id === offBudget.id);
+const octSpent = async () => (await api("GET", "/api/budgets/2026-10")).actual_spending;
+const octHistory = async () => (await api("GET", "/api/budgets?months=36")).find(m => m.month === "2026-10").spent;
+const octReport = async () => (await api("GET", "/api/reports?from=2026-10-01&to=2026-10-31&group=category&kind=expense")).total;
+const [spent0, hist0, report0] = [await octSpent(), await octHistory(), await octReport()];
+const e5 = await api("POST", "/api/entries", { account_id: gxs.id, date: "2026-10-20", name: "ITEST off budget", amount: 40, type: "expense", category_id: offBudget.id });
+ok((await isIn()).in_budget === false && food.in_budget === true, "in_budget: off when asked, on by default");
+ok(Math.abs(await octSpent() - spent0) < 1e-6 && Math.abs(await octHistory() - hist0) < 1e-6, "off-budget spending leaves the budget and its history alone");
+ok(!(await api("GET", "/api/budgets/2026-10")).categories.some(c => c.category_id === offBudget.id), "off-budget category has no budget line");
+ok(Math.abs(await octReport() - report0 - 40) < 0.011, "off-budget spending still in reports");
+await api("PATCH", "/api/categories/" + offBudget.id, { name: "ITEST renamed" });
+ok((await isIn()).in_budget === false && (await isIn()).lucide_icon === "plane", "renaming keeps the budget choice and the icon");
+await api("PATCH", "/api/categories/" + offBudget.id, { in_budget: true });
+ok(Math.abs(await octSpent() - spent0 - 40) < 1e-6 && Math.abs(await octHistory() - hist0 - 40) < 1e-6, "back in the budget: spending counts again");
+await api("PATCH", "/api/categories/" + offBudget.id, { in_budget: false });
+await api("POST", "/api/entries/bulk-delete", { ids: [e5.id] });
+await api("DELETE", "/api/categories/" + offBudget.id);
+ok(sql("select count(*) from settings where var like 'tally.unbudgeted.%" + offBudget.id + "'") === "0", "deleting the category removes its setting");
+
 // 6. account lifecycle for every type
 for (const type of ["Depository","Investment","Crypto","Property","Vehicle","OtherAsset","CreditCard","Loan","OtherLiability"]) {
   const { id } = await api("POST", "/api/accounts", { name: "ITEST " + type, type, balance: 1000 });

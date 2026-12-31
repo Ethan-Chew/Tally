@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db, stamps } from "../db/client.js";
 import { account_transactions as t, budget_categories, categories as c, merchants as m, taggings, tags } from "../db/schema.js";
 import { HttpError, parse, uuid } from "../lib/util.js";
+import { setInBudget, unbudgetedIds } from "../services/categories.js";
 
 const color = z.string().regex(/^#[0-9a-fA-F]{6}$/);
 const label = (fallback: string) => z.object({ name: z.string().trim().min(1), color: color.default(fallback) });
@@ -20,10 +21,11 @@ export async function taxonomyRoutes(app: FastifyInstance) {
   // ---- categories
   app.get("/api/categories", async (req) => {
     const used = await usage(t.category_id, t);
+    const unbudgeted = await unbudgetedIds();
     const rows = await db
       .select({ id: c.id, name: c.name, color: c.color, classification: c.classification, lucide_icon: c.lucide_icon, parent_id: c.parent_id })
       .from(c).where(eq(c.family_id, req.user.familyId)).orderBy(desc(c.classification), asc(c.name));
-    return rows.map((r) => ({ ...r, usage: used.get(r.id) ?? 0 }));
+    return rows.map((r) => ({ ...r, usage: used.get(r.id) ?? 0, in_budget: !unbudgeted.has(r.id) }));
   });
 
   const categoryBody = z.object({
@@ -32,18 +34,25 @@ export async function taxonomyRoutes(app: FastifyInstance) {
     classification: z.enum(["expense", "income"]),
     lucide_icon: z.string().min(1).default("shapes"),
     parent_id: uuid.nullish(),
+    in_budget: z.boolean().optional(), // false = left out of the budget; on create, left out of the body means true
   });
 
   app.post("/api/categories", async (req) => {
     const b = parse(categoryBody, req.body);
-    const [r] = await db.insert(c).values({ family_id: req.user.familyId, name: b.name, color: b.color, classification: b.classification, lucide_icon: b.lucide_icon, parent_id: b.parent_id ?? null, ...stamps() }).returning({ id: c.id });
-    return { id: r!.id };
+    return db.transaction(async (tx) => {
+      const [r] = await tx.insert(c).values({ family_id: req.user.familyId, name: b.name, color: b.color, classification: b.classification, lucide_icon: b.lucide_icon, parent_id: b.parent_id ?? null, ...stamps() }).returning({ id: c.id });
+      if (b.in_budget === false) await setInBudget(tx, r!.id, false);
+      return { id: r!.id };
+    });
   });
 
   app.patch("/api/categories/:id", async (req) => {
     const { id } = req.params as { id: string };
-    const b = parse(categoryBody.partial(), req.body);
-    await db.update(c).set({ name: b.name, color: b.color, classification: b.classification, lucide_icon: b.lucide_icon, updated_at: new Date() }).where(and(eq(c.id, id), eq(c.family_id, req.user.familyId)));
+    const b = parse(categoryBody.extend({ lucide_icon: z.string().min(1) }).partial(), req.body); // no default here: an edit without an icon keeps the one it has
+    await db.transaction(async (tx) => {
+      const [owned] = await tx.update(c).set({ name: b.name, color: b.color, classification: b.classification, lucide_icon: b.lucide_icon, updated_at: new Date() }).where(and(eq(c.id, id), eq(c.family_id, req.user.familyId))).returning({ id: c.id });
+      if (owned && b.in_budget !== undefined) await setInBudget(tx, id, b.in_budget);
+    });
     return { ok: true };
   });
 
@@ -56,6 +65,7 @@ export async function taxonomyRoutes(app: FastifyInstance) {
       await tx.delete(budget_categories).where(eq(budget_categories.category_id, id));
       await tx.update(c).set({ parent_id: null }).where(eq(c.parent_id, id));
       await tx.update(t).set({ category_id: null }).where(eq(t.category_id, id));
+      await setInBudget(tx, id, true); // drops its setting, if any
       await tx.delete(c).where(eq(c.id, id));
     });
     return { ok: true };

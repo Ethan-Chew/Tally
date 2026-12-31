@@ -40,7 +40,7 @@ export interface Entry {
   qty: number | null; price: number | null; ticker: string | null; tags: Tag[];
 }
 export interface EntriesResponse { rows: Entry[]; total: number; income: number; expense: number; page: number; per_page: number; currency: string }
-export interface Category { id: string; name: string; color: string; classification: "expense" | "income"; lucide_icon: string; parent_id: string | null; usage: number }
+export interface Category { id: string; name: string; color: string; classification: "expense" | "income"; lucide_icon: string; parent_id: string | null; usage: number; in_budget: boolean }
 export interface Named { id: string; name: string; color: string; usage: number }
 export interface BudgetCategory { category_id: string; name: string; color: string; lucide_icon: string; budgeted_spending: number; actual_spending: number; bucket: "fixed" | "flexible" | "non_monthly" }
 export interface Budget {

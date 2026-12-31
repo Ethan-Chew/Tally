@@ -11,7 +11,7 @@ const PALETTE = ["#eb5429", "#e99537", "#4da568", "#61c9ea", "#6471eb", "#805dee
 export default function Manage() {
   const [kind, setKind] = useState<Kind>("categories");
   const cats = useCategories(), merchants = useMerchants(), tags = useTags();
-  const [editing, setEditing] = useState<{ id?: string; name: string; color: string; classification?: "expense" | "income" } | null>(null);
+  const [editing, setEditing] = useState<{ id?: string; name: string; color: string; classification?: "expense" | "income"; in_budget?: boolean } | null>(null);
 
   const rows: (Named | Category)[] | undefined = { categories: cats.data, merchants: merchants.data, tags: tags.data }[kind];
   const remove = useAction((id: string) => api(`/api/${kind}/${id}`, { method: "DELETE" }));
@@ -33,8 +33,9 @@ export default function Manage() {
                 {"lucide_icon" in r ? <CatBadge size="sm" name={r.name} color={r.color} icon={r.lucide_icon} /> : <Dot color={r.color} />}
                 <span className="min-w-0 truncate font-medium">{r.name}</span>
                 {"classification" in r && <span className="pill hidden bg-soft text-zinc-600 sm:inline-block">{r.classification}</span>}
+                {"in_budget" in r && !r.in_budget && <span className="pill shrink-0 bg-soft text-zinc-600">not in budget</span>}
                 <span className="muted ml-auto shrink-0 text-xs tabular-nums">{r.usage}</span>
-                <button className="icon-btn shrink-0" aria-label={`Edit ${r.name}`} title="Edit" onClick={() => setEditing({ id: r.id, name: r.name, color: r.color, classification: "classification" in r ? r.classification : undefined })}><Icon name="edit" /></button>
+                <button className="icon-btn shrink-0" aria-label={`Edit ${r.name}`} title="Edit" onClick={() => setEditing({ id: r.id, name: r.name, color: r.color, classification: "classification" in r ? r.classification : undefined, in_budget: "in_budget" in r ? r.in_budget : undefined })}><Icon name="edit" /></button>
                 <button className="icon-btn shrink-0 !bg-red-50 !text-red-600 hover:!bg-red-100" aria-label={`Delete ${r.name}`} title="Delete" disabled={remove.isPending} onClick={() => confirm(`Delete "${r.name}"? ${r.usage ? `It's used by ${r.usage} item(s); they'll simply lose this ${singular}.` : ""}`) && remove.mutate(r.id)}><Icon name="trash" /></button>
               </li>
             ))}
@@ -46,12 +47,13 @@ export default function Manage() {
   );
 }
 
-function EditModal({ kind, singular, initial, onClose }: { kind: Kind; singular: string; initial: { id?: string; name: string; color: string; classification?: "expense" | "income" }; onClose: () => void }) {
+function EditModal({ kind, singular, initial, onClose }: { kind: Kind; singular: string; initial: { id?: string; name: string; color: string; classification?: "expense" | "income"; in_budget?: boolean }; onClose: () => void }) {
   const [name, setName] = useState(initial.name);
   const [color, setColor] = useState(initial.color);
   const [classification, setClassification] = useState(initial.classification ?? "expense");
+  const [inBudget, setInBudget] = useState(initial.in_budget ?? true);
   const save = useAction(() => {
-    const body = kind === "categories" ? { name, color, classification } : { name, color };
+    const body = kind === "categories" ? { name, color, classification, in_budget: inBudget } : { name, color };
     return initial.id ? api(`/api/${kind}/${initial.id}`, { method: "PATCH", body }) : api(`/api/${kind}`, { method: "POST", body });
   }, onClose);
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
@@ -73,6 +75,12 @@ function EditModal({ kind, singular, initial, onClose }: { kind: Kind; singular:
             <input type="color" aria-label="Custom color" value={color} onChange={(e) => setColor(e.target.value)} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0" />
           </div>
         </div>
+        {kind === "categories" && (
+          <label className="flex items-start gap-2.5 text-sm">
+            <input type="checkbox" className="mt-0.5" checked={inBudget} onChange={(e) => setInBudget(e.target.checked)} />
+            <span>Include in budget <span className="muted block text-xs">If off, it still shows in transactions, reports and charts.</span></span>
+          </label>
+        )}
         <ErrorNote error={save.error} />
         <div className="flex justify-end gap-2"><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={save.isPending}>Save</button></div>
       </form>

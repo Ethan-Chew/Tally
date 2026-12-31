@@ -5,8 +5,8 @@ import { db, stamps } from "../db/client.js";
 import { budget_categories as bc, budgets, categories as c } from "../db/schema.js";
 import { isMonth, monthBounds } from "../lib/months.js";
 import { HttpError, parse, today, uuid } from "../lib/util.js";
-import { categoriesById } from "../services/categories.js";
-import { loadLedger, sum, totalsByCategory } from "../services/ledger.js";
+import { categoriesById, unbudgetedIds } from "../services/categories.js";
+import { loadLedger, sum, totalsByCategory, type LedgerRow } from "../services/ledger.js";
 import { loadRecurring } from "../services/recurring.js";
 
 /** The month's budget row, created on first view as a copy of the most recent earlier budget, with a line for every expense category. */
@@ -31,16 +31,20 @@ async function ensureBudget(familyId: string, currency: string, start: string, e
   return budget!;
 }
 
+/** The part of the ledger that counts toward the budget: everything but the categories set to stay out of it. */
+const budgeted = (ledger: LedgerRow[], unbudgeted: Set<string>) => ledger.filter((r) => !r.category_id || !unbudgeted.has(r.category_id));
+
 async function loadBudget(familyId: string, currency: string, month: string) {
   const { start, end, prev, next } = monthBounds(month);
   const budget = await ensureBudget(familyId, currency, start, end);
 
-  const lines = await db
+  const unbudgeted = await unbudgetedIds();
+  const lines = (await db
     .select({ category_id: c.id, name: c.name, color: c.color, lucide_icon: c.lucide_icon, parent_id: c.parent_id, budgeted_spending: bc.budgeted_spending })
     .from(bc).innerJoin(c, eq(c.id, bc.category_id))
     .where(and(eq(bc.budget_id, budget.id), eq(c.classification, "expense")))
-    .orderBy(asc(c.name));
-  const ledger = await loadLedger(familyId, budget.currency, { from: start, to: end });
+    .orderBy(asc(c.name))).filter((l) => !unbudgeted.has(l.category_id));
+  const ledger = budgeted(await loadLedger(familyId, budget.currency, { from: start, to: end }), unbudgeted);
   const totals = totalsByCategory(ledger);
   const spentBy = new Map(totals.map((t) => [t.category_id, t.spent]));
 
@@ -148,9 +152,10 @@ export async function budgetRoutes(app: FastifyInstance) {
     const to = monthBounds(months[n - 1]!).end;
 
     // one pass over the whole span instead of a query per month
-    const ledger = await loadLedger(req.user.familyId, req.user.currency, { from, to });
+    const unbudgeted = await unbudgetedIds();
+    const ledger = budgeted(await loadLedger(req.user.familyId, req.user.currency, { from, to }), unbudgeted);
     const set = await db.select().from(budgets).where(and(eq(budgets.family_id, req.user.familyId), inArray(budgets.start_date, months.map((m) => `${m}-01`))));
-    const lines = set.length ? await db.select({ budget_id: bc.budget_id, budgeted_spending: bc.budgeted_spending }).from(bc).where(inArray(bc.budget_id, set.map((x) => x.id))) : [];
+    const lines = (set.length ? await db.select({ budget_id: bc.budget_id, category_id: bc.category_id, budgeted_spending: bc.budgeted_spending }).from(bc).where(inArray(bc.budget_id, set.map((x) => x.id))) : []).filter((l) => !unbudgeted.has(l.category_id));
     return months.map((month) => {
       const rows = ledger.filter((r) => r.date.startsWith(month));
       const budget = set.find((x) => x.start_date === `${month}-01`);

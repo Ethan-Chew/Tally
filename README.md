@@ -67,7 +67,7 @@ There is **no login**: the app acts as the first user/family in your database, s
 | **Import** | Upload (or paste) a bank CSV, match columns, preview, import. See below. |
 | **Privacy** | The eye button (sidebar on desktop, top bar on phones) hides every amount in the app, including charts, the calendar and editable budget fields. The choice is remembered in the browser. |
 | **Home** | Net-worth chart (7D-All), assets vs. liabilities, cash flow, spending by category, budget progress, recent activity. |
-| **Categories** | Manage categories, merchants and tags. |
+| **Categories** | Manage categories, merchants and tags. Untick *Include in budget* on a category to keep it out of the budget while it still shows in transactions, reports and charts. |
 
 ## CSV import
 

@@ -1,4 +1,4 @@
-import { boolean, date, numeric, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
+import { bigserial, boolean, date, numeric, pgTable, text, timestamp, uniqueIndex, uuid, varchar } from "drizzle-orm/pg-core";
 
 /**
  * The tables Tally uses, as they exist in the original Maybe (Rails) database. Property names are the column names,
@@ -44,6 +44,11 @@ export const categories = pgTable("categories", {
   id: id(), family_id: uuid().notNull().references(() => families.id), name: varchar().notNull(), color: varchar().notNull().default("#6172F3"),
   parent_id: uuid(), classification: varchar().notNull().default("expense"), lucide_icon: varchar().notNull().default("shapes"), ...stamps,
 });
+
+/** Maybe's own key/value table. Tally keeps the few choices here that have no column of their own (see services/categories.ts). */
+export const settings = pgTable("settings", {
+  id: bigserial({ mode: "number" }).primaryKey(), var: varchar().notNull(), value: text(), ...stamps,
+}, (t) => [uniqueIndex("index_settings_on_var").on(t.var)]);
 
 export const merchants = pgTable("merchants", {
   id: id(), family_id: uuid().notNull().references(() => families.id), name: varchar().notNull(), color: varchar().notNull().default("#e99537"), ...stamps,
