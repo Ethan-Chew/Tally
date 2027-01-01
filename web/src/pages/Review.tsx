@@ -14,8 +14,8 @@ export default function ReviewPage() {
   const categories = useCategories().data;
   if (!data || !categories) return <PageSkeleton />;
   return (
-    <div className="mx-auto max-w-lg space-y-6">
-      <h1 className="page-title">Review</h1>
+    <div className="page mx-auto max-w-lg">
+      <div className="page-head"><h1 className="page-title">Review</h1></div>
       <Queue data={data} categories={categories} />
     </div>
   );
@@ -87,7 +87,7 @@ function Queue({ data, categories }: { data: Data; categories: Category[] }) {
                 <div className="mt-6 space-y-3">
                   {suggested && (
                     <button className="flex w-full items-center gap-3 rounded-xl bg-tint px-4 py-3 text-left transition hover:bg-tint-strong disabled:opacity-50" disabled={busy} onClick={accept}>
-                      <CatBadge size="sm" name={suggested.name} color={suggested.color} icon={suggested.lucide_icon} />
+                      <CatBadge name={suggested.name} icon={suggested.lucide_icon} />
                       <span className="min-w-0 flex-1 truncate text-[14px] font-medium text-accent">{suggested.name}</span>
                       <span className="muted shrink-0 text-xs">{item.by_rule ? "From a rule" : "Like past ones"}</span>
                     </button>
@@ -113,7 +113,7 @@ function Queue({ data, categories }: { data: Data; categories: Category[] }) {
 
       <ErrorNote error={answer.error ?? undo.error} />
       {done && (
-        <section className="card space-y-4 px-5 py-4" aria-live="polite">
+        <section className="card space-y-4 p-5" aria-live="polite">
           <div className="flex items-center justify-between gap-4 text-[13px]">
             <span className="min-w-0 truncate">{done.text}</span>
             <button className="btn shrink-0" disabled={busy} onClick={() => undo.mutate(done)}>Undo</button>
@@ -198,7 +198,7 @@ function SwipeCard({ children, onLeft, onRight, right, disabled }: { children: R
     setDx(0);
   };
   return (
-    <section className={cx("card relative touch-pan-y select-none p-6 sm:p-7", dx === 0 && "transition-transform")} style={{ transform: dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : undefined }}
+    <section className={cx("card relative touch-pan-y select-none p-6 sm:p-6", dx === 0 && "transition-transform")} style={{ transform: dx ? `translateX(${dx}px) rotate(${dx / 40}deg)` : undefined }}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { start.current = null; setDx(0); }}>
       {Math.abs(dx) > 30 && (dx < 0 || onRight) && <span className="chip absolute top-3 left-1/2 -translate-x-1/2"><Icon name={dx > 0 ? "chevronRight" : "chevronLeft"} className="h-3.5 w-3.5" />{dx > 0 ? right : "Skip"}</span>}
       {children}

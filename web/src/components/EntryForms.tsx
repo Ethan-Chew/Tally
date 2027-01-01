@@ -91,7 +91,7 @@ export function TransactionModal({ entry, defaultAccountId, onClose }: { entry?:
   };
   const sameKind = categories.filter((c) => c.classification === type);
   const otherKind = categories.filter((c) => c.classification !== type);
-  const field = "input !h-10 !rounded-xl !text-[14px]";
+  const field = "input";
   const err = "!border-red-400 focus:!border-red-500 focus:!ring-red-500/10";
 
   return (
@@ -100,7 +100,7 @@ export function TransactionModal({ entry, defaultAccountId, onClose }: { entry?:
         <div className="grid grid-cols-2 gap-1 rounded-xl bg-soft p-1" role="group" aria-label="Type">
           {(["expense", "income"] as const).map((t) => (
             <button type="button" key={t} aria-pressed={type === t} onClick={() => { setType(t); if (categoryId && categories.find((c) => c.id === categoryId)?.classification !== t) setCategoryId(""); }}
-              className={cx("rounded-lg py-2 text-sm font-medium capitalize transition", type === t ? cx("bg-white shadow-sm", t === "expense" ? "text-red-600" : "text-emerald-600") : "muted hover:text-zinc-900")}>{t}</button>
+              className={cx("rounded-lg py-2 text-sm font-medium capitalize transition", type === t ? "bg-white text-accent" : "muted hover:text-zinc-900")}>{t}</button>
           ))}
         </div>
 
@@ -194,8 +194,8 @@ export function TransactionModal({ entry, defaultAccountId, onClose }: { entry?:
               onClick={() => confirm(entry.transfer_id ? "This is half of a transfer — both sides will be deleted. Continue?" : "Delete this transaction?") && remove.mutate()}>Delete</button>
           ) : <span />}
           <div className="flex gap-2">
-            <button type="button" className="btn !h-10 !rounded-xl" onClick={onClose}>Cancel</button>
-            <button className="btn btn-primary !h-10 !rounded-xl !px-5" disabled={save.isPending}>{save.isPending ? "Saving…" : entry ? "Save changes" : "Add transaction"}</button>
+            <button type="button" className="btn" onClick={onClose}>Cancel</button>
+            <button className="btn btn-primary !px-5" disabled={save.isPending}>{save.isPending ? "Saving…" : entry ? "Save changes" : "Add transaction"}</button>
           </div>
         </div>
       </form>

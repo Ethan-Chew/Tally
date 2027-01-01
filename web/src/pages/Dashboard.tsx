@@ -10,14 +10,13 @@ import { categoryIconName, Icon } from "../components/Icon";
 import { SafeToSpend } from "../components/SafeToSpend";
 import { TidyUp } from "../components/TidyUp";
 import { RatesNotice } from "../components/RatesNotice";
-import { BigMoney, Dot, Empty, PageSkeleton, Progress, Tile } from "../components/ui";
+import { BigMoney, Dot, Empty, PageSkeleton, Progress, Row, Tile, TIP } from "../components/ui";
 import { currentMonth, cx, fmtDate, money, monthLabel, TYPE_ICONS, TYPE_LABELS } from "../lib";
 
 const PERIODS = [
   { value: "7d", label: "7D" }, { value: "30d", label: "30D" }, { value: "90d", label: "90D" }, { value: "365d", label: "1Y" }, { value: "all", label: "All" },
 ];
 
-const TIP = { borderRadius: 10, fontSize: 12, border: "1px solid var(--chart-line)", boxShadow: "none", background: "var(--color-white)", color: "var(--color-zinc-900)" };
 const whole = { maximumFractionDigits: 0 };
 /** Donut slices by size, in the kit's chart order, so the card stays calm whatever colours the categories have. */
 const SLICES = ["var(--color-brand)", "var(--color-apricot)", "var(--color-orchid)", "var(--color-zinc-500)", "var(--color-zinc-400)", "var(--color-zinc-300)", "var(--color-zinc-200)"];
@@ -33,20 +32,6 @@ function Panel({ title, sub, to, link, className, children }: { title: string; s
       </div>
       {children}
     </section>
-  );
-}
-
-/** Every list line on Home: icon, name over detail, amount. */
-function Row({ icon, title, sub, children }: { icon: string; title: string; sub: string; children: ReactNode }) {
-  return (
-    <div className="flex items-center gap-3.5 py-3">
-      <span className="icon-circle !h-9 !w-9"><Icon name={icon} className="h-4 w-4" /></span>
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[14px] font-medium">{title}</div>
-        <div className="muted mt-0.5 truncate text-xs">{sub}</div>
-      </div>
-      <div className="shrink-0 text-right text-[14px] font-semibold tabular-nums">{children}</div>
-    </div>
   );
 }
 

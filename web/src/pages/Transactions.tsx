@@ -4,7 +4,7 @@ import { api, type Entry } from "../api";
 import { EntryList } from "../components/EntryList";
 import { TransactionModal, TransferModal } from "../components/EntryForms";
 import { Icon } from "../components/Icon";
-import { Empty, LoadMore, Skeleton } from "../components/ui";
+import { Empty, LoadMore, Skeleton, Stats } from "../components/ui";
 import { useAccounts, useAction, useCategories, useEntries, useTags } from "../hooks";
 import { cx, money } from "../lib";
 
@@ -37,16 +37,11 @@ export default function Transactions() {
   const set = (k: keyof typeof f) => (v: string) => setF((s) => ({ ...s, [k]: v }));
   const filterCount = Object.entries(f).filter(([k, v]) => k !== "q" && v).length;
   const toggle = (id: string, on: boolean) => setSelected((s) => { const n = new Set(s); on ? n.add(id) : n.delete(id); return n; });
-  const stat = (label: string, value: string, tone = "") => (
-    <div className="min-w-0 px-4 py-5 sm:px-7">
-      <div className="eyebrow">{label}</div>
-      <div className={cx("stat mt-1.5 truncate !text-[14px] sm:!text-[22px]", tone)}>{list.loaded ? value : <Skeleton className="h-7 w-24" />}</div>
-    </div>
-  );
+  const num = (v: string) => (list.loaded ? v : <Skeleton className="h-7 w-24" />);
 
   return (
-    <div className="space-y-6 sm:space-y-8">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="page">
+      <div className="page-head">
         <h1 className="page-title">Transactions</h1>
         <div className="flex items-center gap-2">
           <Link to="/settings/import" className="icon-btn" aria-label="Import CSV" title="Import CSV"><Icon name="upload" /></Link>
@@ -55,21 +50,21 @@ export default function Transactions() {
         </div>
       </div>
 
-      <section className="card grid grid-cols-3 divide-x divide-zinc-100 [&>*]:min-w-0">
-        {stat(filterCount || f.q ? "Found" : "Total", list.total.toLocaleString())}
-        {stat("Income", money(list.income, list.currency, { maximumFractionDigits: 0 }), "!text-emerald-600")}
-        {stat("Expenses", money(list.expense, list.currency, { maximumFractionDigits: 0 }), "!text-rose-600")}
-      </section>
+      <Stats items={[
+        { label: filterCount || f.q ? "Found" : "Transactions", value: num(list.total.toLocaleString()) },
+        { label: "Income", value: num(money(list.income, list.currency, { maximumFractionDigits: 0 })) },
+        { label: "Spent", value: num(money(list.expense, list.currency, { maximumFractionDigits: 0 })) },
+      ]} />
 
       <section className={cx("card overflow-hidden transition-opacity", list.isFetching && !list.isFetchingNextPage && "opacity-60")}>
-        <div className="space-y-3 p-4 sm:p-5">
-          <div className="flex gap-2.5">
-            <div className="relative flex-1">
+        <div className="space-y-3 px-5 pb-2 pt-5 sm:px-6 sm:pt-6">
+          <div className="flex flex-wrap gap-2">
+            <div className="relative w-full sm:w-auto sm:flex-1">
               <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-400" />
-              <input className="input !h-10 !rounded-xl !pl-10" type="search" placeholder="Search transactions" aria-label="Search" value={f.q} onChange={(e) => set("q")(e.target.value)} />
+              <input className="input !pl-10" type="search" placeholder="Search transactions" aria-label="Search" value={f.q} onChange={(e) => set("q")(e.target.value)} />
             </div>
-            <button className={cx("btn !h-10 !rounded-xl", f.category_id === "none" && "!bg-tint !text-accent")} aria-pressed={f.category_id === "none"} onClick={() => set("category_id")(f.category_id === "none" ? "" : "none")}>Needs review</button>
-            <button className={cx("btn !h-10 !rounded-xl", filtersOpen && "!bg-tint !text-accent")} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
+            <button className={cx("btn !h-10", f.category_id === "none" && "!bg-tint !text-accent")} aria-pressed={f.category_id === "none"} onClick={() => set("category_id")(f.category_id === "none" ? "" : "none")}>Needs review</button>
+            <button className={cx("btn !h-10", filtersOpen && "!bg-tint !text-accent")} onClick={() => setFiltersOpen(!filtersOpen)} aria-expanded={filtersOpen}>
               <Icon name="filter" className="h-4 w-4" />Filter{filterCount > 0 && <span className="rounded-full bg-accent px-1.5 text-[11px] text-white">{filterCount}</span>}
             </button>
           </div>

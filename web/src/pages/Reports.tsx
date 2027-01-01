@@ -6,7 +6,7 @@ import { api, qs, type Entry } from "../api";
 import { EntryList } from "../components/EntryList";
 import { TransactionModal } from "../components/EntryForms";
 import { ReportTabs } from "../components/PageTabs";
-import { Empty, LoadMore, PageSkeleton, Pills } from "../components/ui";
+import { Empty, LoadMore, PageSkeleton, Pills, seriesColor, Stats, TIP } from "../components/ui";
 import { useEntries } from "../hooks";
 import { axisNum, cx, fmtDate, money } from "../lib";
 import { bounds, RANGE_LABELS, type Range } from "../ranges";
@@ -17,13 +17,9 @@ interface Resp {
   summary: { count: number; largest: number; average: number; total: number };
 }
 
-// used when the grouping has no colour of its own (merchants, some tags)
-const PALETTE = ["#12918f", "#f7a072", "#cc76a1", "#f59e0b", "#06b6d4", "#8b5cf6", "#ef4444", "#84cc16", "#f97316", "#a855f7"];
-const GREY = "#9ca3af";
 const FILTER_KEY = { category: "category_id", tag: "tag_id", merchant: "merchant_id" } as const;
 const GROUP_LABEL = { category: "category", merchant: "merchant", tag: "tag" } as const;
 const monthShort = (m: string) => new Date(m + "-01T00:00:00").toLocaleDateString(undefined, { month: "short", year: m.endsWith("-01") ? "2-digit" : undefined });
-const tip = { borderRadius: 10, fontSize: 12, border: "1px solid var(--chart-line)", boxShadow: "none", background: "var(--color-white)", color: "var(--color-zinc-900)" };
 
 export default function ReportsPage() {
   const kind = useLocation().pathname.endsWith("/income") ? "income" : "expense";
@@ -36,7 +32,7 @@ export default function ReportsPage() {
   const { from, to } = useMemo(() => bounds(range), [range]);
   const q = useQuery({ queryKey: ["reports", from, to, group, kind], queryFn: () => api<Resp>(`/api/reports${qs({ from, to, group, kind })}`), placeholderData: (p) => p });
   const d = q.data;
-  const series = useMemo(() => d?.series.map((s, i) => ({ ...s, key: s.id ?? s.name, color: s.color ?? (s.id === null ? GREY : PALETTE[i % PALETTE.length]!) })) ?? [], [d]);
+  const series = useMemo(() => d?.series.map((s, i) => ({ ...s, key: s.id ?? s.name, color: seriesColor(i) })) ?? [], [d]);
   const rows = useMemo(() => d?.months.map((m, i) => ({ month: m, ...Object.fromEntries(series.map((s, j) => [`s${j}`, s.values[i]])) })) ?? [], [d, series]);
 
   const chosen = series.find((s) => s.key === sel && s.id);
@@ -66,23 +62,27 @@ export default function ReportsPage() {
   };
 
   return (
-    <div className="space-y-8 sm:space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="page">
+      <div className="page-head">
         <h1 className="page-title">Reports</h1>
-        <select className="input !h-10 !w-auto !rounded-xl" aria-label="Date range" value={range} onChange={(e) => { setRange(e.target.value as Range); setSel(null); }}>
+        <select className="input !h-9 !w-auto !rounded-full !text-[13px]" aria-label="Date range" value={range} onChange={(e) => { setRange(e.target.value as Range); setSel(null); }}>
           {(Object.keys(RANGE_LABELS) as Range[]).map((r) => <option key={r} value={r}>{RANGE_LABELS[r]}</option>)}
         </select>
       </div>
       <ReportTabs />
 
+      <Stats items={[
+        { label: kind === "expense" ? "Total spending" : "Total income", value: money(d.summary.total, cur, { maximumFractionDigits: 0 }) },
+        { label: "Transactions", value: d.summary.count.toLocaleString() },
+        { label: "Average", value: money(d.summary.average, cur) },
+        { label: "Largest", value: money(d.summary.largest, cur) },
+      ]} />
+
       <section className="card">
-        <div className="flex flex-wrap items-start justify-between gap-4 border-b border-zinc-100 px-5 py-5 sm:px-7">
-          <div>
-            <div className="eyebrow">{title}</div>
-            <div className="mt-1 text-[19px] font-semibold tracking-tight">{fmtDate(start)} – {fmtDate(d.to)}</div>
-          </div>
+        <div className="card-head flex-wrap">
+          <h2 className="section-title">{title}<span className="muted ml-2 text-[13px] font-normal tracking-normal">{fmtDate(start)} – {fmtDate(d.to)}</span></h2>
           <div className="flex flex-wrap items-center gap-2">
-            <select className="input !h-10 !w-auto !rounded-xl" aria-label="Group by" value={group} onChange={(e) => { setGroup(e.target.value as typeof group); setSel(null); }}>
+            <select className="input !h-9 !w-auto !rounded-full !text-[13px]" aria-label="Group by" value={group} onChange={(e) => { setGroup(e.target.value as typeof group); setSel(null); }}>
               <option value="category">By category</option><option value="merchant">By merchant</option><option value="tag">By tag</option>
             </select>
             <Pills value={view} onChange={setView} options={[{ value: "total", label: "Total amounts" }, { value: "time", label: "Change over time" }]} />
@@ -90,14 +90,14 @@ export default function ReportsPage() {
         </div>
 
         {!series.length ? <Empty>Nothing to report in this period.</Empty> : view === "total" ? (
-          <div className="grid grid-cols-1 items-center gap-8 px-5 py-8 sm:px-7 lg:grid-cols-[280px_minmax(0,1fr)]">
+          <div className="grid grid-cols-1 items-center gap-8 px-5 py-6 sm:px-6 lg:grid-cols-[280px_minmax(0,1fr)]">
             <div className="relative mx-auto h-64 w-64">
               <ResponsiveContainer width="100%" height="100%">
                 <PieChart>
                   <Pie data={series} dataKey="total" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={1} stroke="none" onClick={(_, i) => setSel(series[i]!.key === sel ? null : series[i]!.key)} onMouseEnter={(_, i) => setHover(series[i]!.key)} onMouseLeave={() => setHover(null)}>
                     {series.map((s) => <Cell key={s.key} fill={s.color} fillOpacity={sel && sel !== s.key ? 0.3 : 1} className="cursor-pointer outline-none" />)}
                   </Pie>
-                  <Tooltip formatter={(v, n) => [money(Number(v), cur), n]} contentStyle={tip} />
+                  <Tooltip formatter={(v, n) => [money(Number(v), cur), n]} contentStyle={TIP} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -127,7 +127,7 @@ export default function ReportsPage() {
                 <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
                 <XAxis dataKey="month" tickFormatter={monthShort} tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={16} />
                 <YAxis tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} width={44} tickFormatter={axisNum} />
-                <Tooltip cursor={{ fill: "var(--color-zinc-50)" }} labelFormatter={(m) => new Date(m + "-01T00:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })} formatter={(v, n) => [money(Number(v), cur), series[Number(String(n).slice(1))]?.name ?? ""]} contentStyle={tip} />
+                <Tooltip cursor={{ fill: "var(--color-zinc-50)" }} labelFormatter={(m) => new Date(m + "-01T00:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })} formatter={(v, n) => [money(Number(v), cur), series[Number(String(n).slice(1))]?.name ?? ""]} contentStyle={TIP} />
                 {series.map((s, j) => <Bar key={s.key} dataKey={`s${j}`} stackId="a" fill={s.color} maxBarSize={44} radius={j === series.length - 1 ? [4, 4, 0, 0] : 0} />)}
               </BarChart>
             </ResponsiveContainer>
@@ -135,11 +135,13 @@ export default function ReportsPage() {
         )}
       </section>
 
-      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
         <section className="card overflow-hidden">
           <div className="card-head">
             <h2 className="section-title">Transactions{chosen && <span className="muted font-normal"> · {chosen.name}</span>}</h2>
-            {chosen && <button className="btn" onClick={() => setSel(null)}>Clear</button>}
+            <div className="flex shrink-0 items-center gap-4 text-[13px] font-medium text-accent">
+              {chosen && <button className="hover:underline" onClick={() => setSel(null)}>Clear</button>}
+              <button className="hover:underline" onClick={download}>Download CSV</button>
+            </div>
           </div>
           {!list.loaded ? <div className="muted p-10 text-center text-sm">Loading…</div> : list.rows.length === 0 ? <Empty>No transactions.</Empty> : (
             <>
@@ -148,20 +150,6 @@ export default function ReportsPage() {
             </>
           )}
         </section>
-
-        <section className="card overflow-hidden">
-          <div className="card-head"><h2 className="section-title">Summary</h2></div>
-          <dl className="divide-y divide-zinc-100 text-sm">
-            {[
-              ["Total transactions", String(d.summary.count)],
-              ["Largest transaction", money(d.summary.largest, cur)],
-              ["Average transaction", money(d.summary.average, cur)],
-              [kind === "expense" ? "Total spending" : "Total income", money(d.summary.total, cur)],
-            ].map(([k, v]) => <div key={k} className="flex justify-between px-5 py-3.5 sm:px-7"><dt className="muted">{k}</dt><dd className="font-medium tabular-nums">{v}</dd></div>)}
-          </dl>
-          <div className="border-t border-zinc-100 px-5 py-4 text-center sm:px-7"><button className="text-sm font-medium text-accent hover:underline" onClick={download}>Download CSV</button></div>
-        </section>
-      </div>
       {editing && <TransactionModal entry={editing} onClose={() => setEditing(null)} />}
     </div>
   );

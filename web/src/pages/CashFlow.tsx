@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ResponsiveContainer, Sankey, Tooltip } from "recharts";
 import { api, qs } from "../api";
-import { CatBadge, Empty, PageSkeleton, Pills } from "../components/ui";
+import { CatBadge, Empty, PageSkeleton, Pills, seriesColor, Stats } from "../components/ui";
 import { ReportTabs } from "../components/PageTabs";
 import { cx, fmtDate, money } from "../lib";
 import { bounds, type Range } from "../ranges";
@@ -20,7 +20,9 @@ const RANGES: { value: Range; label: string }[] = [
   { value: "6m", label: "6M" }, { value: "ytd", label: "YTD" }, { value: "12m", label: "12M" },
 ];
 
-const GREY = "#9ca3af";
+const GREY = "var(--color-zinc-300)";
+/** The kit's chart order, biggest first. */
+const paint = (list: Node[]) => list.map((n, i) => ({ ...n, color: seriesColor(i) }));
 const MAX_DESTINATIONS = 9;
 
 /** Keep the diagram readable: the biggest spending categories, the rest folded into one "Other" node. */
@@ -36,8 +38,8 @@ function build(d: Resp) {
   const dests = top(d.expenses, MAX_DESTINATIONS);
   const { income, expenses, net } = d.totals;
   if (net < 0) sources.push({ id: "deficit", name: "From savings", color: GREY, icon: null, amount: -net });
-  if (net > 0) dests.push({ id: "saved", name: "Saved", color: "#10b981", icon: null, amount: net });
-  const middle: Node = { id: "flow", name: "Cash flow", color: "#12918f", icon: null, amount: Math.max(income, expenses) };
+  if (net > 0) dests.push({ id: "saved", name: "Saved", color: "var(--color-tint-strong)", icon: null, amount: net });
+  const middle: Node = { id: "flow", name: "Cash flow", color: "var(--color-brand)", icon: null, amount: Math.max(income, expenses) };
   const nodes = [...sources, middle, ...dests];
   const mid = sources.length;
   const links = [
@@ -52,9 +54,9 @@ const pct = (n: number | null) => (n === null ? "—" : `${Math.round(n * 100)}%
 function Delta({ now, before, good }: { now: number; before: number; good: "up" | "down" }) {
   if (!before) return null;
   const change = (now - before) / Math.abs(before);
-  if (Math.abs(change) < 0.005) return <span className="muted text-xs">no change</span>;
+  if (Math.abs(change) < 0.005) return <span>no change</span>;
   const better = good === "up" ? change > 0 : change < 0;
-  return <span className={cx("text-xs tabular-nums", better ? "text-emerald-600" : "text-red-600")}>{change > 0 ? "↑" : "↓"} {Math.abs(Math.round(change * 100))}% vs previous</span>;
+  return <span className={cx("tabular-nums", better ? "text-emerald-700" : "text-red-600")}>{change > 0 ? "↑" : "↓"} {Math.abs(Math.round(change * 100))}% vs previous</span>;
 }
 
 export default function CashFlowPage() {
@@ -63,7 +65,7 @@ export default function CashFlowPage() {
   const [view, setView] = useState<"flow" | "list">(() => (typeof window !== "undefined" && window.innerWidth < 640 ? "list" : "flow"));
   const { from, to } = useMemo(() => bounds(range), [range]);
   const q = useQuery({ queryKey: ["cashflow", from, to, group], queryFn: () => api<Resp>(`/api/cashflow${qs({ from, to, group })}`), placeholderData: (p) => p });
-  const d = q.data;
+  const d = useMemo(() => q.data && { ...q.data, income: paint(q.data.income), expenses: paint(q.data.expenses) }, [q.data]);
   const graph = useMemo(() => (d ? build(d) : null), [d]);
   if (!d || !graph) return <PageSkeleton />;
   const cur = d.currency;
@@ -73,16 +75,16 @@ export default function CashFlowPage() {
   const height = Math.max(420, Math.max(graph.sources, graph.nodes.length - graph.sources - 1) * 54 + 24);
 
   const list = (title: string, nodes: Node[], total: number) => (
-    <section className="card overflow-hidden">
-      <div className="card-head"><h2 className="section-title">{title}</h2><span className="text-[16px] font-semibold tabular-nums">{money(total, cur, { maximumFractionDigits: 0 })}</span></div>
+    <section>
+      <div className="flex items-baseline justify-between border-b border-zinc-100 pb-2"><h3 className="eyebrow">{title}</h3><span className="text-[14px] font-semibold tabular-nums">{money(total, cur, { maximumFractionDigits: 0 })}</span></div>
       <ul className="divide-y divide-zinc-100">
         {nodes.map((n) => (
-          <li key={n.id} className="px-5 py-3.5 sm:px-7">
-            <div className="flex items-center gap-3 text-sm">
-              <CatBadge size="xs" name={n.name} color={n.color} icon={n.icon} />
-              <Link to={`/transactions${qs({ category_id: n.id === "uncategorized" ? undefined : n.id, from, to })}`} className="min-w-0 flex-1 truncate hover:underline">{n.name}</Link>
+          <li key={n.id} className="py-3">
+            <div className="flex items-center gap-3.5 text-[14px]">
+              <CatBadge name={n.name} icon={n.icon} />
+              <Link to={`/transactions${qs({ category_id: n.id === "uncategorized" ? undefined : n.id, from, to })}`} className="min-w-0 flex-1 truncate font-medium hover:underline">{n.name}</Link>
               <span className="muted text-xs tabular-nums">{total ? Math.round((n.amount / total) * 100) : 0}%</span>
-              <span className="w-24 text-right font-medium tabular-nums">{money(n.amount, cur, { maximumFractionDigits: 0 })}</span>
+              <span className="w-24 text-right font-semibold tabular-nums">{money(n.amount, cur, { maximumFractionDigits: 0 })}</span>
             </div>
             <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full" style={{ width: `${total ? (n.amount / total) * 100 : 0}%`, background: n.color }} /></div>
           </li>
@@ -92,35 +94,26 @@ export default function CashFlowPage() {
   );
 
   return (
-    <div className="space-y-8 sm:space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
+    <div className="page">
+      <div className="page-head">
         <div>
           <h1 className="page-title">Reports</h1>
-          <p className="muted mt-1 text-sm">{fmtDate(d.from)} – {fmtDate(d.to)}</p>
         </div>
         <div className="max-w-full overflow-x-auto"><Pills value={range} onChange={setRange} options={RANGES} /></div>
       </div>
       <ReportTabs />
 
-      <section className="card grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-zinc-100">
-        {[
-          { label: "Income", value: money(t.income, cur, { maximumFractionDigits: 0 }), delta: <Delta now={t.income} before={d.previous.income} good="up" /> },
-          { label: "Expenses", value: money(t.expenses, cur, { maximumFractionDigits: 0 }), delta: <Delta now={t.expenses} before={d.previous.expenses} good="down" /> },
-          { label: "Net", value: money(t.net, cur, { maximumFractionDigits: 0 }), delta: <Delta now={t.net} before={d.previous.net} good="up" />, tone: t.net < 0 ? "text-red-600" : "text-emerald-600" },
-          { label: "Savings rate", value: pct(t.savings_rate), delta: d.previous.savings_rate !== null ? <span className="muted text-xs">{pct(d.previous.savings_rate)} previously</span> : null },
-        ].map((s, i) => (
-          <div key={s.label} className={cx("px-5 py-5 sm:px-7", i >= 2 && "border-t border-zinc-100 lg:border-t-0")}>
-            <div className="eyebrow">{s.label}</div>
-            <div className={cx("stat mt-1.5", s.tone)}>{s.value}</div>
-            <div className="mt-1 min-h-4">{s.delta}</div>
-          </div>
-        ))}
-      </section>
+      <Stats items={[
+        { label: "Income", value: money(t.income, cur, { maximumFractionDigits: 0 }), note: <Delta now={t.income} before={d.previous.income} good="up" /> },
+        { label: "Expenses", value: money(t.expenses, cur, { maximumFractionDigits: 0 }), note: <Delta now={t.expenses} before={d.previous.expenses} good="down" /> },
+        { label: "Net", value: money(t.net, cur, { maximumFractionDigits: 0 }), note: <Delta now={t.net} before={d.previous.net} good="up" />, bad: t.net < 0 },
+        { label: "Savings rate", value: pct(t.savings_rate), note: d.previous.savings_rate !== null ? `${pct(d.previous.savings_rate)} previously` : undefined },
+      ]} />
 
       {empty ? <Empty>No income or spending in this period.</Empty> : (
         <section className="card overflow-hidden">
           <div className="card-head flex-wrap gap-3">
-            <h2 className="section-title">Where it went</h2>
+            <h2 className="section-title">Where it went<span className="muted ml-2 text-[13px] font-normal tracking-normal">{fmtDate(d.from)} – {fmtDate(d.to)}</span></h2>
             <div className="flex flex-wrap items-center gap-2">
               <Pills value={group} onChange={setGroup} options={[{ value: "parent", label: "Groups" }, { value: "category", label: "Categories" }]} />
               <Pills value={view} onChange={setView} options={[{ value: "flow", label: "Flow" }, { value: "list", label: "List" }]} />
@@ -142,7 +135,7 @@ export default function CashFlowPage() {
               </ResponsiveContainer>
             </div>
           ) : (
-            <div className="grid grid-cols-1 gap-6 p-4 sm:p-6 lg:grid-cols-2">
+            <div className="grid grid-cols-1 gap-8 px-5 pb-3 pt-4 sm:px-6 lg:grid-cols-2">
               {list("Income", d.income, t.income)}
               {list("Expenses", d.expenses, t.expenses)}
             </div>
@@ -191,7 +184,7 @@ function FlowTip({ active, payload, currency, total }: any) {
   const name = p.source && p.target ? `${p.source.name} → ${p.target.name}` : p.name;
   const value = p.value ?? p.amount ?? 0;
   return (
-    <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs shadow-lg">
+    <div className="rounded-xl border border-zinc-200 bg-white px-3 py-2 text-xs">
       <div className="font-medium">{name}</div>
       <div className="muted mt-0.5 tabular-nums">{money(value, currency)}{total ? ` · ${Math.round((value / total) * 100)}% of flow` : ""}</div>
     </div>

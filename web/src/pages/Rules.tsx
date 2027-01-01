@@ -1,10 +1,9 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Rule, type RuleMatch } from "../api";
 import { Amount } from "../components/EntryList";
 import { Icon } from "../components/Icon";
-import { Empty, ErrorNote, Field, Modal, PageSkeleton, Skeleton } from "../components/ui";
+import { BackTitle, Empty, ErrorNote, Field, Modal, PageSkeleton, Skeleton } from "../components/ui";
 import { useAction, useCategories, useMerchants, useRules, useTags } from "../hooks";
 import { cx, fmtDate } from "../lib";
 
@@ -24,18 +23,18 @@ export default function RulesPage() {
   const moveUp = (i: number) => { const ids = rules.map((r) => r.id); [ids[i - 1], ids[i]] = [ids[i]!, ids[i - 1]!]; order.mutate(ids); };
 
   return (
-    <div className="max-w-2xl space-y-8 sm:space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-3"><Link to="/settings" className="icon-btn" aria-label="Back to settings"><Icon name="chevronLeft" /></Link><h1 className="page-title">Rules</h1></div>
+    <div className="page">
+      <div className="page-head">
+        <BackTitle to="/settings" back="Back to settings">Rules</BackTitle>
         <button className="btn btn-primary" onClick={() => setEditing("new")}><Icon name="plus" className="h-4 w-4" />New rule</button>
       </div>
       <p className="muted text-[13px]">Rules fill in blanks on imported and new transactions. They never change something already set. When two match, the one higher up wins.</p>
       <ErrorNote error={remove.error ?? order.error} />
       <section className="card overflow-hidden">
         {!rules.length ? <Empty>No rules yet.</Empty> : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="rows">
             {rules.map((r, i) => (
-              <li key={r.id} className="px-5 py-4 sm:flex sm:items-center sm:gap-3 sm:px-7">
+              <li key={r.id} className="py-3 sm:flex sm:items-center sm:gap-3">
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[14px] font-medium">“{r.text}”</div>
                   <div className={cx("mt-0.5 truncate text-xs", describe(r) ? "muted" : "text-amber-700")}>{describe(r) || "Does nothing: what it filled in was deleted"}</div>
@@ -44,7 +43,7 @@ export default function RulesPage() {
                   <button className="btn" onClick={() => setApplying(r)}>Apply to past</button>
                   {i > 0 && <button className="icon-btn" title="Move up" aria-label={`Move ${r.text} up`} disabled={order.isPending} onClick={() => moveUp(i)}><Icon name="arrowUp" className="h-4 w-4" /></button>}
                   <button className="icon-btn" title="Edit" aria-label={`Edit ${r.text}`} onClick={() => setEditing(r)}><Icon name="edit" /></button>
-                  <button className="icon-btn !bg-red-50 !text-red-600 hover:!bg-red-100" title="Delete" aria-label={`Delete ${r.text}`} disabled={remove.isPending} onClick={() => confirm(`Delete the rule for "${r.text}"? Transactions it filled in stay as they are.`) && remove.mutate(r.id)}><Icon name="trash" /></button>
+                  <button className="icon-btn hover:!bg-red-50 hover:!text-red-600" title="Delete" aria-label={`Delete ${r.text}`} disabled={remove.isPending} onClick={() => confirm(`Delete the rule for "${r.text}"? Transactions it filled in stay as they are.`) && remove.mutate(r.id)}><Icon name="trash" /></button>
                 </div>
               </li>
             ))}

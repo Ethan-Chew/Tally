@@ -6,7 +6,7 @@ import { api, qs, type Budget, type BudgetCategory, type Entry } from "../api";
 import { TransactionModal } from "../components/EntryForms";
 import { Amount } from "../components/EntryList";
 import { Icon } from "../components/Icon";
-import { CatBadge, ErrorNote, PageSkeleton } from "../components/ui";
+import { CatBadge, ErrorNote, MonthNav, PageSkeleton, seriesColor, TIP } from "../components/ui";
 import { useAction } from "../hooks";
 import { axisNum, currentMonth, monthFromUrl, cx, fmtDate, money, monthLabel, todayStr } from "../lib";
 import { isHidden, MASK } from "../privacy";
@@ -74,9 +74,9 @@ function CategoryTransactions({ categoryId, from, to, onEdit }: { categoryId: st
   });
   const rows = q.data?.rows ?? [];
   return (
-    <div className="border-t border-zinc-100 bg-soft/50 px-5 pb-3 pt-1 sm:px-7">
+    <div className="mb-3 rounded-xl bg-page px-4 pb-2 pt-1">
       {!q.data ? <p className="muted py-4 text-sm">Loading…</p> : rows.length === 0 ? <p className="muted py-4 text-sm">No transactions this month.</p> : (
-        <ul className="divide-y divide-zinc-200/60">
+        <ul className="divide-y divide-zinc-100">
           {rows.map((e) => (
             <li key={e.id}>
               <button type="button" onClick={() => onEdit(e)} className="flex w-full items-center gap-3 py-2.5 text-left text-[13px] hover:opacity-80">
@@ -100,7 +100,7 @@ function CategoryTransactions({ categoryId, from, to, onEdit }: { categoryId: st
 
 /** One category: name, a progress line, what was spent of the budget, and what is left. Click to see the transactions. */
 function CatRow({ name, color, icon, spent, budget, left, cur, open, onToggle, onSave, children }: {
-  name: string; color: string | null; icon: string | null; spent: number; budget?: number; left?: number; cur: string; open: boolean; onToggle: () => void; onSave?: (n: number) => void; children?: React.ReactNode;
+  name: string; color: string; icon: string | null; spent: number; budget?: number; left?: number; cur: string; open: boolean; onToggle: () => void; onSave?: (n: number) => void; children?: React.ReactNode;
 }) {
   const f0 = (n: number) => money(n, cur, { maximumFractionDigits: 0 });
   const over = left !== undefined && left < -0.5;
@@ -109,8 +109,8 @@ function CatRow({ name, color, icon, spent, budget, left, cur, open, onToggle, o
   return (
     <li>
       <div role="button" tabIndex={0} aria-expanded={open} onClick={onToggle} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onToggle(); } }}
-        className="flex cursor-pointer items-center gap-3.5 px-5 py-4 transition hover:bg-soft/60 sm:px-7">
-        <CatBadge size="xs" name={name} color={color} icon={icon} />
+        className="flex cursor-pointer items-center gap-3.5 py-3">
+        <CatBadge name={name} icon={icon} />
         <div className="min-w-0 flex-1">
           <div className="flex items-baseline justify-between gap-3">
             <span className="truncate text-[14px] font-medium">{name}</span>
@@ -121,7 +121,7 @@ function CatRow({ name, color, icon, spent, budget, left, cur, open, onToggle, o
           </div>
           {budget !== undefined && (
             <>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full" style={{ width: `${frac * 100}%`, background: over ? "#ef4444" : (color ?? "var(--color-brand)") }} /></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full" style={{ width: `${frac * 100}%`, background: over ? "#ef4444" : color }} /></div>
               <div className={cx("mt-1.5 text-xs tabular-nums", over ? "font-medium text-red-600" : "muted")}>
                 {left === undefined || budget === 0 && spent === 0 ? "No budget" : over ? `${f0(-left)} over` : `${f0(left)} left`}
               </div>
@@ -197,34 +197,35 @@ export default function Budgets() {
   const last = `${month}-${String(view.daysInMonth).padStart(2, "0")}`;
   const from = `${month}-01`;
   const incomeLeft = b.expected_income - b.actual_income;
-  const segs = [...stack.map((c) => ({ color: c.color, value: c.actual_spending })), ...(b.uncategorized_spending > 0.005 ? [{ color: "#d4d4d8", value: b.uncategorized_spending }] : [])];
+  // the ring and the bars under it share a colour per category: the kit's order, biggest first
+  const colorOf = new Map(stack.map((c, i) => [c.category_id, seriesColor(i)]));
+  const segs = [...stack.map((c, i) => ({ color: seriesColor(i), value: c.actual_spending })), ...(b.uncategorized_spending > 0.005 ? [{ color: "var(--color-zinc-300)", value: b.uncategorized_spending }] : [])];
   const catRow = (c: BudgetCategory) => (
-    <CatRow key={c.category_id} name={c.name} color={c.color} icon={c.lucide_icon} spent={c.actual_spending} budget={c.budgeted_spending} left={c.budgeted_spending - c.actual_spending}
+    <CatRow key={c.category_id} name={c.name} color={colorOf.get(c.category_id) ?? "var(--color-brand)"} icon={c.lucide_icon} spent={c.actual_spending} budget={c.budgeted_spending} left={c.budgeted_spending - c.actual_spending}
       cur={cur} open={openCat === c.category_id} onToggle={() => setOpenCat(openCat === c.category_id ? null : c.category_id)} onSave={setCat(c.category_id)}>
       <CategoryTransactions categoryId={c.category_id} from={from} to={last} onEdit={setEditing} />
     </CatRow>
   );
 
   return (
-    <div className="space-y-6 sm:space-y-8">
+    <div className="page">
       {/* month bar */}
-      <div className="flex items-center justify-between gap-3">
+      <div className="page-head">
+        <h1 className="page-title">Budget</h1>
         <div className="flex items-center gap-2">
-          <button className="icon-btn" onClick={() => setMonth(b.prev_month)} aria-label="Previous month"><Icon name="chevronLeft" /></button>
-          <button className="icon-btn" onClick={() => setMonth(b.next_month)} aria-label="Next month"><Icon name="chevronRight" /></button>
-          <h1 className="page-title ml-2 !text-[22px] sm:!text-[26px]">{monthLabel(month)}</h1>
+          {month !== currentMonth() && <button className="btn" onClick={() => setMonth(currentMonth())}>Today</button>}
+          <MonthNav label={monthLabel(month)} onPrev={() => setMonth(b.prev_month)} onNext={() => setMonth(b.next_month)} />
         </div>
-        {month !== currentMonth() && <button className="btn" onClick={() => setMonth(currentMonth())}>Today</button>}
       </div>
 
       {/* the month at a glance */}
-      <section className="card px-6 py-8 sm:px-10">
+      <section className="card p-5 sm:p-6">
         <div className="grid items-center gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:gap-14">
           <div className="relative mx-auto flex w-fit items-center justify-center">
             <Ring segments={segs} scale={scale} size={220} />
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
               <div className="text-[13px] text-zinc-500">Spent</div>
-              <div className={cx("mt-1 text-[28px] font-semibold leading-none tabular-nums tracking-tight", over ? "text-rose-600" : "text-zinc-900")}>{f0(b.actual_spending)}</div>
+              <div className={cx("mt-1 text-[28px] font-semibold leading-none tabular-nums tracking-tight", over ? "text-red-600" : "text-zinc-900")}>{f0(b.actual_spending)}</div>
               <div className="mt-3 flex items-center gap-1 rounded-full bg-soft px-3 py-1 text-[13px] text-zinc-600">
                 of <span className="text-zinc-400">{cur}</span>
                 <InlineAmount fit className="!px-0.5 !text-left font-medium text-zinc-900" label="Total monthly budget" value={total} onSave={(n) => save.mutate({ budgeted_spending: n })} />
@@ -234,11 +235,11 @@ export default function Budgets() {
 
           <div className="text-center md:text-left">
             <div className="eyebrow">{total <= 0 ? "No budget set" : over ? "Over budget by" : "Left to budget"}</div>
-            <div className={cx("mt-1 text-[40px] font-semibold leading-none tabular-nums tracking-tight", over ? "text-red-600" : "text-zinc-900")}>{f0(Math.abs(remaining))}</div>
+            <div className={cx("mt-1 text-[32px] font-semibold leading-none tabular-nums tracking-tight", over ? "text-red-600" : "text-zinc-900")}>{f0(Math.abs(remaining))}</div>
             <div className="mt-4 flex flex-wrap items-center justify-center gap-2 md:justify-start">
               {status.label !== "Over budget" && <span className={cx("rounded-full px-3 py-1 text-xs font-medium", tone)}>{status.label}</span>}
               {view.isCurrent && total > 0 && remaining > 0 && <span className="chip">{f0(remaining / view.daysLeft)} a day for {view.daysLeft} days</span>}
-              {view.isCurrent && total > 0 && view.projected > total && <span className="chip !text-amber-600">On pace for {f0(view.projected)}</span>}
+              {view.isCurrent && total > 0 && view.projected > total && <span className="chip !bg-amber-50 !text-amber-700">On pace for {f0(view.projected)}</span>}
             </div>
             <div className="mt-6 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 border-t border-zinc-100 pt-4 text-[14px] md:justify-start">
               <span className="muted">Income</span>
@@ -246,7 +247,7 @@ export default function Budgets() {
               <span className="muted">earned of</span>
               <InlineAmount fit className="!px-1 !py-0 text-[14px] !text-zinc-500" label="Expected income" value={b.expected_income} onSave={(n) => save.mutate({ expected_income: n })} />
               <span className="muted">expected</span>
-              {b.expected_income > 0 && <span className={cx("text-xs", incomeLeft > 0.5 ? "muted" : "text-emerald-600")}>· {incomeLeft > 0.5 ? `${f0(incomeLeft)} to go` : "on target"}</span>}
+              {b.expected_income > 0 && <span className={cx("text-xs", incomeLeft > 0.5 ? "muted" : "text-emerald-700")}>· {incomeLeft > 0.5 ? `${f0(incomeLeft)} to go` : "on target"}</span>}
             </div>
           </div>
         </div>
@@ -257,13 +258,13 @@ export default function Budgets() {
       <section className="card overflow-hidden">
         <div className="card-head">
           <h2 className="section-title">Spending by category</h2>
-          <span className="muted hidden text-xs sm:block">Click a category to see what is in it</span>
+          <Link to="/settings/categories" className="shrink-0 text-[13px] font-medium text-accent hover:underline">Categories</Link>
         </div>
         {groups.length === 0 && b.uncategorized_spending <= 0.005 && <p className="muted px-7 py-10 text-center text-sm">Nothing budgeted or spent yet this month.</p>}
         {groups.map((g) => (
-          <div key={g.key}>
+          <div key={g.key} className="px-5 sm:px-6">
             {groups.length > 1 && (
-              <div className="flex items-baseline justify-between border-t border-zinc-100 bg-soft/40 px-5 py-2.5 first:border-t-0 sm:px-7">
+              <div className="flex items-baseline justify-between border-b border-zinc-100 pb-2 pt-4">
                 <h3 className="eyebrow" title={g.hint}>{g.label}</h3>
                 <span className="muted text-xs tabular-nums">{f0(g.actual)} of {f0(g.budget)}</span>
               </div>
@@ -272,13 +273,13 @@ export default function Budgets() {
           </div>
         ))}
         {b.uncategorized_spending > 0.005 && (
-          <ul className="divide-y divide-zinc-100 border-t border-zinc-100">
-            <CatRow name="Uncategorized" color="#9ca3af" icon={null} spent={b.uncategorized_spending} cur={cur} open={openCat === "none"} onToggle={() => setOpenCat(openCat === "none" ? null : "none")}>
+          <ul className="mx-5 border-t border-zinc-100 sm:mx-6">
+            <CatRow name="Uncategorized" color="var(--color-zinc-300)" icon={null} spent={b.uncategorized_spending} cur={cur} open={openCat === "none"} onToggle={() => setOpenCat(openCat === "none" ? null : "none")}>
               <CategoryTransactions categoryId={null} from={from} to={last} onEdit={setEditing} />
             </CatRow>
           </ul>
         )}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-zinc-100 px-5 py-3.5 text-[13px] sm:px-7">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-5 pb-5 pt-2 text-[13px] empty:hidden sm:px-6 sm:pb-6">
           {unused.length > 0 ? (
             <button className="font-medium text-accent hover:underline" onClick={() => setShowUnused(!showUnused)}>
               {showUnused ? "Hide unused categories" : `Show ${unused.length} unused categor${unused.length === 1 ? "y" : "ies"}`}
@@ -288,7 +289,8 @@ export default function Budgets() {
         </div>
       </section>
 
-      {/* 2 · am I on pace */}
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+      {/* am I on pace */}
       {total > 0 && (
         <section className="card">
           <div className="card-head">
@@ -307,7 +309,7 @@ export default function Budgets() {
                 <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
                 <XAxis dataKey="day" tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} interval={Math.ceil(series.length / 8) - 1} />
                 <YAxis tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} width={44} domain={[0, Math.max(total, b.actual_spending) * 1.05]} tickFormatter={axisNum} />
-                <Tooltip formatter={(v, n) => [money(Number(v), cur), n === "pace" ? "Even pace" : "Spent"]} labelFormatter={(_, p) => (p?.[0]?.payload?.date ? fmtDate(p[0].payload.date) : "")} contentStyle={{ borderRadius: 10, fontSize: 12, border: "1px solid var(--chart-line)", boxShadow: "none", background: "var(--color-white)", color: "var(--color-zinc-900)" }} />
+                <Tooltip formatter={(v, n) => [money(Number(v), cur), n === "pace" ? "Even pace" : "Spent"]} labelFormatter={(_, p) => (p?.[0]?.payload?.date ? fmtDate(p[0].payload.date) : "")} contentStyle={TIP} />
                 <Area type="stepAfter" dataKey="spent" stroke="var(--color-brand)" strokeWidth={2} fill="url(#pace)" connectNulls={false} dot={false} />
                 <Line type="linear" dataKey="pace" stroke="var(--chart-axis)" strokeWidth={1.5} strokeDasharray="5 5" dot={false} />
               </ComposedChart>
@@ -316,9 +318,9 @@ export default function Budgets() {
         </section>
       )}
 
-      {/* 4 · the long view */}
+      {/* the long view */}
       {history.data && (
-        <section className="card">
+        <section className={cx("card", total <= 0 && "lg:col-span-2")}>
           <div className="card-head">
             <div>
               <h2 className="section-title">Last 12 months</h2>
@@ -328,13 +330,13 @@ export default function Budgets() {
               <span className="flex items-center gap-1.5"><span className="h-2 w-2 rounded-sm bg-tint-strong" />Budget</span>
             </div>
           </div>
-          <div className="h-52 px-3 py-4">
+          <div className="h-56 px-3 py-4">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={history.data.map((h) => ({ ...h, label: new Date(h.month + "-01T00:00:00").toLocaleDateString(undefined, { month: "short" }), budgeted: h.budgeted ?? 0 }))} barGap={3}>
                 <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
                 <XAxis dataKey="label" tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} />
                 <YAxis tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} width={44} tickFormatter={axisNum} />
-                <Tooltip cursor={{ fill: "var(--color-zinc-50)" }} formatter={(v, n) => [money(Number(v), cur), n === "budgeted" ? "Budget" : "Spent"]} contentStyle={{ borderRadius: 10, fontSize: 12, border: "1px solid var(--chart-line)", boxShadow: "none", background: "var(--color-white)", color: "var(--color-zinc-900)" }} />
+                <Tooltip cursor={{ fill: "var(--color-zinc-50)" }} formatter={(v, n) => [money(Number(v), cur), n === "budgeted" ? "Budget" : "Spent"]} contentStyle={TIP} />
                 <Bar dataKey="budgeted" fill="var(--color-tint-strong)" radius={[4, 4, 0, 0]} maxBarSize={18} />
                 <Bar dataKey="spent" fill="var(--color-brand)" radius={[4, 4, 0, 0]} maxBarSize={18} />
               </BarChart>
@@ -342,6 +344,7 @@ export default function Budgets() {
           </div>
         </section>
       )}
+      </div>
       {editing && <TransactionModal entry={editing} onClose={() => setEditing(null)} />}
     </div>
   );

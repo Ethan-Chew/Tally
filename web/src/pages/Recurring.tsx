@@ -3,7 +3,7 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { Icon } from "../components/Icon";
 import { PlanTabs } from "../components/PageTabs";
-import { Empty, ErrorNote, PageSkeleton } from "../components/ui";
+import { Empty, ErrorNote, PageSkeleton, Stats } from "../components/ui";
 import { useAction } from "../hooks";
 import { cx, fmtDate, money, todayStr } from "../lib";
 
@@ -43,19 +43,19 @@ export default function RecurringPage() {
 
   const row = (i: Item) => (
     <li key={i.key}>
-      <button onClick={() => setOpen(open === i.key ? "" : i.key)} aria-expanded={open === i.key} className="flex w-full items-center gap-4 px-5 py-4 text-left hover:bg-soft sm:px-7">
-        <span className="icon-circle"><Icon name={i.direction === "income" ? "arrowDown" : "swap"} /></span>
+      <button onClick={() => setOpen(open === i.key ? "" : i.key)} aria-expanded={open === i.key} className="flex w-full items-center gap-3.5 py-3 text-left hover:opacity-75">
+        <span className="icon-circle"><Icon name={i.direction === "income" ? "arrowDown" : "repeat"} /></span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-medium">{i.name}</div>
-          <div className="muted mt-0.5 text-xs">{CADENCE[i.cadence]} · {i.active ? `next ${when(i.next_due)}` : `last ${fmtDate(i.last_date)}`}</div>
+          <div className="truncate text-[14px] font-medium">{i.name}</div>
+          <div className="muted mt-0.5 text-xs">{CADENCE[i.cadence]} · {i.active ? `next ${when(i.next_due).replace(/^[TYI](?=oday|omorrow|esterday|n )/, (c) => c.toLowerCase())}` : `last ${fmtDate(i.last_date)}`}</div>
         </div>
         <div className="text-right">
-          <div className={cx("text-[14px] font-semibold tabular-nums", i.direction === "income" && "text-emerald-600")}>{i.direction === "income" ? "+" : ""}{money(i.amount, cur)}</div>
+          <div className={cx("text-[14px] font-semibold tabular-nums", i.direction === "income" && "text-emerald-700")}>{i.direction === "income" ? "+" : ""}{money(i.amount, cur)}</div>
           {i.cadence !== "monthly" && <div className="muted text-xs tabular-nums">≈ {money(i.monthly, cur)} /mo</div>}
         </div>
       </button>
       {open === i.key && (
-        <div className="border-t border-zinc-100 bg-zinc-50/60 px-5 py-4 text-sm sm:px-7">
+        <div className="mb-3 rounded-xl bg-page p-4 text-[13px]">
           <div className="eyebrow mb-2">Recent</div>
           <ul className="space-y-1.5">
             {i.history.slice(0, 6).map((h) => <li key={h.date} className="flex justify-between"><span className="muted">{fmtDate(h.date)}</span><span className="tabular-nums">{money(h.amount, cur)}</span></li>)}
@@ -71,31 +71,23 @@ export default function RecurringPage() {
 
   const section = (title: string, list: Item[], total?: number) => list.length > 0 && (
     <section className="card overflow-hidden">
-      <div className="card-head"><h2 className="section-title">{title}</h2>{total !== undefined && <span className="text-[18px] font-semibold tabular-nums">{money(total, cur, { maximumFractionDigits: 0 })}<span className="muted text-xs font-normal"> /mo</span></span>}</div>
-      <ul className="divide-y divide-zinc-100">{list.map(row)}</ul>
+      <div className="card-head"><h2 className="section-title">{title}</h2>{total !== undefined && <span className="shrink-0 whitespace-nowrap text-[18px] font-semibold tabular-nums">{money(total, cur, { maximumFractionDigits: 0 })}<span className="muted text-xs font-normal"> /mo</span></span>}</div>
+      <ul className="rows">{list.map(row)}</ul>
     </section>
   );
 
   return (
-    <div className="space-y-8 sm:space-y-10">
-      <div><h1 className="page-title">Recurring</h1></div>
+    <div className="page">
+      <div className="page-head"><h1 className="page-title">Recurring</h1></div>
       <PlanTabs />
       <ErrorNote error={setHidden.error} />
 
-      <section className="card grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-zinc-100">
-        {[
-          { label: "Bills / month", value: money(monthlyOut, cur, { maximumFractionDigits: 0 }) },
-          { label: "Income / month", value: money(monthlyIn, cur, { maximumFractionDigits: 0 }) },
-          { label: "Due in 30 days", value: money(next30.reduce((s, i) => s + i.amount, 0), cur, { maximumFractionDigits: 0 }), hint: `${next30.length} bill${next30.length === 1 ? "" : "s"}` },
-          { label: "Share of income", value: monthlyIn > 0 ? `${Math.round((monthlyOut / monthlyIn) * 100)}%` : "—" },
-        ].map((s, i) => (
-          <div key={s.label} className={cx("px-5 py-5 sm:px-7", i >= 2 && "border-t border-zinc-100 lg:border-t-0")}>
-            <div className="eyebrow">{s.label}</div>
-            <div className="stat mt-1.5">{s.value}</div>
-            {s.hint && <div className="muted mt-1 text-xs">{s.hint}</div>}
-          </div>
-        ))}
-      </section>
+      <Stats items={[
+        { label: "Bills a month", value: money(monthlyOut, cur, { maximumFractionDigits: 0 }) },
+        { label: "Income a month", value: money(monthlyIn, cur, { maximumFractionDigits: 0 }) },
+        { label: "Due in 30 days", value: money(next30.reduce((s, i) => s + i.amount, 0), cur, { maximumFractionDigits: 0 }), note: `${next30.length} bill${next30.length === 1 ? "" : "s"}` },
+        { label: "Share of income", value: monthlyIn > 0 ? `${Math.round((monthlyOut / monthlyIn) * 100)}%` : "—" },
+      ]} />
 
       {!visible.length ? <Empty>No repeating charges found yet. They show up after three matching payments.</Empty> : (
         <>
@@ -103,7 +95,7 @@ export default function RecurringPage() {
           {section("Recurring income", income, monthlyIn)}
           {ended.length > 0 && (
             <div className="text-center">
-              <button className="muted text-xs underline" onClick={() => setShowEnded(!showEnded)}>{showEnded ? "Hide" : "Show"} {ended.length} that look stopped</button>
+              <button className="text-[13px] font-medium text-accent hover:underline" onClick={() => setShowEnded(!showEnded)}>{showEnded ? "Hide" : "Show"} {ended.length} that look stopped</button>
             </div>
           )}
           {showEnded && section("Looks like these stopped", ended)}
@@ -112,7 +104,7 @@ export default function RecurringPage() {
 
       {hiddenItems.length > 0 && (
         <div className="text-center">
-          <button className="muted text-xs underline" onClick={() => setShowHidden(!showHidden)}>{showHidden ? "Hide" : "Show"} {hiddenItems.length} ignored</button>
+          <button className="text-[13px] font-medium text-accent hover:underline" onClick={() => setShowHidden(!showHidden)}>{showHidden ? "Hide" : "Show"} {hiddenItems.length} ignored</button>
           {showHidden && (
             <ul className="mx-auto mt-3 max-w-md space-y-2 text-sm">
               {hiddenItems.map((i) => <li key={i.key} className="flex items-center justify-between"><span>{i.name}</span><button className="btn" onClick={() => hide(i.key, false)}>Restore</button></li>)}

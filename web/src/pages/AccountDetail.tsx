@@ -6,7 +6,7 @@ import { api, type Entry } from "../api";
 import { EntryList } from "../components/EntryList";
 import { Icon } from "../components/Icon";
 import { TransactionModal, TransferModal } from "../components/EntryForms";
-import { BigMoney, Empty, ErrorNote, Field, LoadMore, Modal, MoneyInput, PageSkeleton, Pills } from "../components/ui";
+import { BackTitle, BigMoney, Empty, ErrorNote, Field, LoadMore, Modal, MoneyInput, PageSkeleton, Pills, TIP } from "../components/ui";
 import { useAction, useEntries } from "../hooks";
 import { cx, fmtDate, money, todayStr, TYPE_LABELS } from "../lib";
 
@@ -43,28 +43,26 @@ export default function AccountDetail() {
   const onEdit = (e: Entry) => (e.entryable_type === "Account::Valuation" ? setValuing(e) : setEditing(e));
 
   return (
-    <div className="space-y-8 sm:space-y-10">
-      <div>
-        <Link to="/accounts" className="icon-btn" aria-label="Back to accounts" title="Accounts"><Icon name="chevronLeft" /></Link>
-        <div className="mt-1 flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <h1 className="page-title">{a.name} {!a.is_active && <span className="pill bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-300">Disabled</span>}</h1>
-            <p className="muted text-sm">{TYPE_LABELS[a.accountable_type]}{a.subtype ? ` · ${a.subtype.replace(/_/g, " ")}` : ""} · {a.currency}</p>
-          </div>
-          <div className="flex gap-2">
-            <button className="btn" onClick={() => setValuing(true)} title="Set the balance to match your statement"><Icon name="edit" className="h-4 w-4" />Rebalance</button>
-            <button className="btn" onClick={() => setTransfer(true)}><Icon name="swap" className="h-4 w-4" />Transfer</button>
-            <button className="btn btn-primary" onClick={() => setEditing("new")}><Icon name="plus" className="h-4 w-4" />Add</button>
-            <button className="icon-btn" onClick={() => setSettings(true)} aria-label="Account settings" title="Account settings"><Icon name="settings" /></button>
-          </div>
+    <div className="page">
+      <div className="page-head">
+        <div className="min-w-0">
+          <BackTitle to="/accounts" back="Back to accounts">{a.name}</BackTitle>
+          <p className="muted ml-12 text-[13px]">{TYPE_LABELS[a.accountable_type]}{a.subtype ? ` · ${a.subtype.replace(/_/g, " ")}` : ""} · {a.currency}{!a.is_active && " · Disabled"}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 max-sm:[&_.btn]:gap-1.5 max-sm:[&_.btn]:px-3">
+          <button className="btn" onClick={() => setValuing(true)} title="Set the balance to match your statement"><Icon name="edit" className="h-4 w-4" />Rebalance</button>
+          <button className="btn" onClick={() => setTransfer(true)}><Icon name="swap" className="h-4 w-4" />Transfer</button>
+          <button className="btn btn-primary" onClick={() => setEditing("new")}><Icon name="plus" className="h-4 w-4" />Add</button>
+          <button className="icon-btn" onClick={() => setSettings(true)} aria-label="Account settings" title="Account settings"><Icon name="settings" /></button>
         </div>
       </div>
 
-      <section className="card p-5 sm:p-7">
+      <section className="card p-5 sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <div className="hero-num"><BigMoney value={a.balance} currency={a.currency} /></div>
-            <div className={cx("text-sm tabular-nums", good ? "text-emerald-600 dark:text-emerald-400" : "text-red-600 dark:text-red-400")}>
+            <div className="eyebrow">Balance</div>
+            <div className="hero-num mb-2 mt-2"><BigMoney value={a.balance} currency={a.currency} /></div>
+            <div className={cx("text-[13px] tabular-nums", good ? "text-emerald-700" : "text-red-600")}>
               {delta >= 0 ? "▲" : "▼"} {money(Math.abs(delta), a.currency)} <span className="muted">in this range</span>
             </div>
           </div>
@@ -74,10 +72,10 @@ export default function AccountDetail() {
           {shown.length > 1 ? (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={shown} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
-                <defs><linearGradient id="bal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-brand)" stopOpacity={0.3} /><stop offset="100%" stopColor="var(--color-brand)" stopOpacity={0} /></linearGradient></defs>
-                <XAxis dataKey="date" tickFormatter={(v) => fmtDate(v, { day: "numeric", month: "short" })} tick={{ fontSize: 11 }} minTickGap={40} axisLine={false} tickLine={false} />
+                <defs><linearGradient id="bal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-brand)" stopOpacity={0.16} /><stop offset="100%" stopColor="var(--color-brand)" stopOpacity={0} /></linearGradient></defs>
+                <XAxis dataKey="date" tickFormatter={(v) => fmtDate(v, { day: "numeric", month: "short" })} tick={{ fontSize: 11, fill: "var(--chart-axis)" }} minTickGap={40} axisLine={false} tickLine={false} />
                 <YAxis hide domain={["dataMin", "dataMax"]} />
-                <Tooltip formatter={(v) => money(Number(v), a.currency)} labelFormatter={(l) => fmtDate(String(l))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
+                <Tooltip formatter={(v) => money(Number(v), a.currency)} labelFormatter={(l) => fmtDate(String(l))} contentStyle={TIP} />
                 <Area type="stepAfter" dataKey="balance" name="Balance" stroke="var(--color-brand)" strokeWidth={2} fill="url(#bal)" />
               </AreaChart>
             </ResponsiveContainer>
@@ -86,10 +84,9 @@ export default function AccountDetail() {
       </section>
 
       <section className="card overflow-hidden">
-        <div className="flex gap-4 border-b border-gray-100 px-6 dark:border-gray-800">
-          {(["activity", ...(holdings.length ? ["holdings"] : [])] as const).map((t) => (
-            <button key={t} onClick={() => setTab(t as "activity" | "holdings")} className={cx("-mb-px border-b-2 py-3 text-sm font-medium capitalize", tab === t ? "border-gray-900 dark:border-gray-100" : "muted border-transparent")}>{t}</button>
-          ))}
+        <div className="card-head">
+          <h2 className="section-title">{tab === "activity" ? "Activity" : "Holdings"}</h2>
+          {holdings.length > 0 && <Pills value={tab} onChange={setTab} options={[{ value: "activity", label: "Activity" }, { value: "holdings", label: "Holdings" }]} />}
         </div>
         {tab === "activity" ? (
           <>
@@ -99,10 +96,10 @@ export default function AccountDetail() {
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
-              <thead><tr className="border-b border-gray-200 dark:border-gray-800"><th className="th">Holding</th><th className="th text-right">Qty</th><th className="th text-right">Price</th><th className="th text-right">Value</th></tr></thead>
+              <thead><tr className="border-b border-zinc-200"><th className="th">Holding</th><th className="th text-right">Qty</th><th className="th text-right">Price</th><th className="th text-right">Value</th></tr></thead>
               <tbody>
                 {holdings.map((h) => (
-                  <tr key={h.id} className="border-b border-gray-100 last:border-0 dark:border-gray-800/60">
+                  <tr key={h.id} className="border-b border-zinc-100 last:border-0">
                     <td className="td"><div className="font-medium">{h.ticker}</div><div className="muted text-xs">{h.name}</div></td>
                     <td className="td text-right tabular-nums">{h.qty}</td>
                     <td className="td text-right tabular-nums">{money(h.price, h.currency)}</td>
@@ -111,7 +108,7 @@ export default function AccountDetail() {
                 ))}
               </tbody>
             </table>
-            <p className="muted px-5 py-3.5 sm:px-7 text-xs">As of {holdings[0] && fmtDate(holdings[0].date)}. Holdings are read from your existing data and aren't recalculated here.</p>
+            <p className="muted px-5 py-3.5 sm:px-6 text-xs">As of {holdings[0] && fmtDate(holdings[0].date)}. Holdings are read from your existing data and aren't recalculated here.</p>
           </div>
         )}
       </section>
@@ -164,13 +161,13 @@ function SettingsModal({ account, onClose, onDeleted }: { account: Detail["accou
           <div className="flex-1"><Field label="Name"><input className="input" required value={name} onChange={(e) => setName(e.target.value)} /></Field></div>
           <button className="btn btn-primary" disabled={save.isPending || name === account.name}>Rename</button>
         </form>
-        <div className="flex items-center justify-between rounded-lg border border-gray-200 p-3 dark:border-gray-800">
+        <div className="flex items-center justify-between gap-4 rounded-xl bg-surface p-4">
           <div><div className="text-sm font-medium">{account.is_active ? "Disable account" : "Enable account"}</div><div className="muted text-xs">Disabled accounts are left out of net worth.</div></div>
-          <button className="btn" onClick={() => toggle.mutate()} disabled={toggle.isPending}>{account.is_active ? "Disable" : "Enable"}</button>
+          <button className="btn shrink-0" onClick={() => toggle.mutate()} disabled={toggle.isPending}>{account.is_active ? "Disable" : "Enable"}</button>
         </div>
-        <div className="flex items-center justify-between rounded-lg border border-red-200 p-3 dark:border-red-900">
+        <div className="flex items-center justify-between gap-4 rounded-xl bg-surface p-4">
           <div><div className="text-sm font-medium">Delete account</div><div className="muted text-xs">Removes the account and all of its transactions. Can't be undone.</div></div>
-          <button className="btn btn-danger" disabled={del.isPending} onClick={() => confirm(`Delete "${account.name}" and all its transactions?`) && del.mutate()}>Delete</button>
+          <button className="btn btn-danger shrink-0" disabled={del.isPending} onClick={() => confirm(`Delete "${account.name}" and all its transactions?`) && del.mutate()}>Delete</button>
         </div>
         <ErrorNote error={save.error ?? toggle.error ?? del.error} />
       </div>

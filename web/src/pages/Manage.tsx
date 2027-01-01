@@ -1,8 +1,7 @@
-import { Link } from "react-router-dom";
 import { useState, type FormEvent } from "react";
 import { api, type Category, type Named } from "../api";
 import { Icon } from "../components/Icon";
-import { CatBadge, Dot, Empty, ErrorNote, Field, Modal, Pills, Spinner } from "../components/ui";
+import { BackTitle, CatBadge, Dot, Empty, ErrorNote, Field, Modal, Pills, Spinner } from "../components/ui";
 import { useAction, useCategories, useMerchants, useTags } from "../hooks";
 
 type Kind = "categories" | "merchants" | "tags";
@@ -18,25 +17,26 @@ export default function Manage() {
   const singular = { categories: "category", merchants: "merchant", tags: "tag" }[kind];
 
   return (
-    <div className="space-y-8 sm:space-y-10">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><div className="flex items-center gap-3"><Link to="/settings" className="icon-btn" aria-label="Back to settings"><Icon name="chevronLeft" /></Link><h1 className="page-title">Categories</h1></div></div>
-        <button className="btn btn-primary" onClick={() => setEditing({ name: "", color: PALETTE[kind === "tags" ? 4 : 1]!, classification: "expense" })}>+ New {singular}</button>
+    <div className="page">
+      <div className="page-head">
+        <BackTitle to="/settings" back="Back to settings">Categories</BackTitle>
+        <button className="btn btn-primary" onClick={() => setEditing({ name: "", color: PALETTE[kind === "tags" ? 4 : 1]!, classification: "expense" })}><Icon name="plus" className="h-4 w-4" />New {singular}</button>
       </div>
-      <Pills value={kind} onChange={setKind} options={[{ value: "categories", label: "Categories" }, { value: "merchants", label: "Merchants" }, { value: "tags", label: "Tags" }]} />
+      <div><Pills value={kind} onChange={setKind} options={[{ value: "categories", label: "Categories" }, { value: "merchants", label: "Merchants" }, { value: "tags", label: "Tags" }]} /></div>
       <ErrorNote error={remove.error} />
       <section className="card overflow-hidden">
         {!rows ? <Spinner /> : rows.length === 0 ? <Empty>Nothing here yet.</Empty> : (
-          <ul className="divide-y divide-gray-100 dark:divide-gray-800">
+          <ul className="rows">
             {rows.map((r) => (
-              <li key={r.id} className="flex items-center gap-3 px-5 py-4 sm:px-7">
-                {"lucide_icon" in r ? <CatBadge size="sm" name={r.name} color={r.color} icon={r.lucide_icon} /> : <Dot color={r.color} />}
-                <span className="min-w-0 truncate font-medium">{r.name}</span>
+              <li key={r.id} className="flex items-center gap-3 py-3">
+                {"lucide_icon" in r && <CatBadge name={r.name} icon={r.lucide_icon} />}
+                <Dot color={r.color} />
+                <span className="min-w-0 truncate text-[14px] font-medium">{r.name}</span>
                 {"classification" in r && <span className="pill hidden bg-soft text-zinc-600 sm:inline-block">{r.classification}</span>}
                 {"in_budget" in r && !r.in_budget && <span className="pill shrink-0 bg-soft text-zinc-600">not in budget</span>}
                 <span className="muted ml-auto shrink-0 text-xs tabular-nums">{r.usage}</span>
                 <button className="icon-btn shrink-0" aria-label={`Edit ${r.name}`} title="Edit" onClick={() => setEditing({ id: r.id, name: r.name, color: r.color, classification: "classification" in r ? r.classification : undefined, in_budget: "in_budget" in r ? r.in_budget : undefined })}><Icon name="edit" /></button>
-                <button className="icon-btn shrink-0 !bg-red-50 !text-red-600 hover:!bg-red-100" aria-label={`Delete ${r.name}`} title="Delete" disabled={remove.isPending} onClick={() => confirm(`Delete "${r.name}"? ${r.usage ? `It's used by ${r.usage} item(s); they'll simply lose this ${singular}.` : ""}`) && remove.mutate(r.id)}><Icon name="trash" /></button>
+                <button className="icon-btn shrink-0 hover:!bg-red-50 hover:!text-red-600" aria-label={`Delete ${r.name}`} title="Delete" disabled={remove.isPending} onClick={() => confirm(`Delete "${r.name}"? ${r.usage ? `It's used by ${r.usage} item(s); they'll simply lose this ${singular}.` : ""}`) && remove.mutate(r.id)}><Icon name="trash" /></button>
               </li>
             ))}
           </ul>
@@ -70,7 +70,7 @@ function EditModal({ kind, singular, initial, onClose }: { kind: Kind; singular:
           <span className="label">Color</span>
           <div className="flex flex-wrap items-center gap-2">
             {PALETTE.map((c) => (
-              <button type="button" key={c} aria-label={c} onClick={() => setColor(c)} className="h-7 w-7 rounded-full ring-offset-2 dark:ring-offset-gray-900" style={{ background: c, boxShadow: color === c ? `0 0 0 2px ${c}` : undefined, outline: color === c ? "2px solid white" : undefined, outlineOffset: -4 }} />
+              <button type="button" key={c} aria-label={c} onClick={() => setColor(c)} className="h-7 w-7 rounded-full" style={{ background: c, boxShadow: color === c ? `0 0 0 2px ${c}` : undefined, outline: color === c ? "2px solid white" : undefined, outlineOffset: -4 }} />
             ))}
             <input type="color" aria-label="Custom color" value={color} onChange={(e) => setColor(e.target.value)} className="h-7 w-9 cursor-pointer rounded border-0 bg-transparent p-0" />
           </div>

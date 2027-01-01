@@ -63,8 +63,16 @@ body {
 @layer components {
   /* surfaces */
   .card { @apply rounded-2xl bg-surface; }
-  .card-head { @apply flex items-center justify-between gap-4 border-b border-zinc-100 px-5 py-5 sm:px-7; }
-  .card-body { @apply p-5 sm:p-7; }
+  .card-head { @apply flex items-center justify-between gap-4 px-5 pb-1 pt-5 sm:px-6 sm:pt-6; }
+  .card-body { @apply p-5 sm:p-6; }
+  .card-head + .card-body { @apply pt-3 sm:pt-3; }
+  /* a list inside a card: lines stay inside the padding, each item brings its own py-3 */
+  .rows { @apply divide-y divide-zinc-100 px-5 py-2 sm:px-6 sm:py-3; }
+  .card-head + .rows { @apply pt-0 sm:pt-0; }
+
+  /* page: title row, then cards 16px apart */
+  .page { @apply flex flex-col gap-4; }
+  .page-head { @apply mb-2 flex min-h-9 flex-wrap items-center justify-between gap-3; }
 
   /* type: titles are clearly separated from body text by size, weight, colour and spacing */
   .page-title { @apply text-[28px] font-semibold leading-tight tracking-tight text-zinc-900; }
@@ -83,16 +91,18 @@ body {
   .btn-danger { @apply bg-red-50 text-red-600 hover:bg-red-100; }
   .btn-ghost { @apply bg-transparent hover:bg-soft; }
   .icon-btn { @apply inline-flex h-9 w-9 items-center justify-center rounded-full bg-soft text-zinc-600 transition hover:bg-tint-strong hover:text-accent; }
-  .icon-circle { @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tint text-accent; }
+  .icon-circle { @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tint text-accent; }
+  .icon-circle > svg { width: 1rem; height: 1rem; }
   .chip { @apply inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-xs font-medium text-accent; }
-  .input { @apply h-8 w-full rounded-lg border border-zinc-200 bg-white px-3 text-[13px] outline-none transition placeholder:text-zinc-400 focus:border-accent focus:ring-4 focus:ring-accent/10; }
+  .input { @apply h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] outline-none transition placeholder:text-zinc-400 focus:border-accent focus:ring-4 focus:ring-accent/10; }
+  input[type="file"].input { @apply py-2; }
   textarea.input { @apply h-auto py-2; }
   .label { @apply mb-1.5 block text-xs font-medium text-zinc-600; }
   .pill { @apply rounded-full px-2 py-0.5 text-[11px] font-medium; }
 
   /* tables */
-  .th { @apply px-4 py-2.5 text-left text-xs font-medium text-zinc-500 first:pl-5 last:pr-5 sm:first:pl-7 sm:last:pr-7; }
-  .td { @apply px-4 py-3 text-[13px] first:pl-5 last:pr-5 sm:first:pl-7 sm:last:pr-7; }
+  .th { @apply px-4 py-2.5 text-left text-xs font-medium text-zinc-500 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6; }
+  .td { @apply px-4 py-3 text-[13px] first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6; }
 }
 
 @layer components {
