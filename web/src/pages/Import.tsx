@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import { Amount } from "../components/EntryList";
-import { BackTitle, Empty, ErrorNote, Field } from "../components/ui";
+import { PageHero } from "../components/PageHero";
+import { Empty, ErrorNote, Field } from "../components/ui";
 import { useAccounts, useAction } from "../hooks";
 import { cx, fmtDate, money } from "../lib";
 
@@ -89,7 +90,7 @@ export default function Import() {
   if (result) {
     return (
       <div className="mx-auto max-w-xl space-y-4">
-        <h1 className="page-title">Import</h1>
+        <PageHero back={{ to: "/settings", label: "Back to settings" }} title="Import transactions" />
         <section className="card space-y-3 p-6 text-center">
           <div className="text-4xl">✓</div>
           <h2 className="text-lg font-semibold">Imported {result.imported} transaction{result.imported === 1 ? "" : "s"}</h2>
@@ -118,9 +119,7 @@ export default function Import() {
 
   return (
     <div className="page">
-      <div>
-        <BackTitle to="/settings" back="Back to settings">Import transactions</BackTitle>
-      </div>
+      <PageHero back={{ to: "/settings", label: "Back to settings" }} title="Import transactions" facts={desc ? [{ label: "Rows found", value: desc.row_count.toLocaleString() }] : []} />
 
       <section className="card space-y-4 p-5 sm:p-6">
         <h2 className="section-title">1 · File and account</h2>

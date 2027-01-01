@@ -6,7 +6,7 @@ import { Tile } from "./ui";
 const day = (d: string) => fmtDate(d, { day: "numeric", month: "short" });
 
 /** What the safe-to-spend number means, in a sentence. */
-export const safeText = (f: Forecast) => {
+const safeText = (f: Forecast) => {
   const until = f.payday ? `before ${f.payday.name} on ${day(f.payday.date)}` : `until ${day(f.safe_until)}`;
   const kept = f.buffer > 0 ? ` and ${money(f.buffer, f.currency, { maximumFractionDigits: 0 })} is kept aside` : "";
   return f.safe_to_spend < 0 ? `Short by ${money(-f.safe_to_spend, f.currency)} ${until}, once known bills are paid${kept}.` : `What's left ${until}, once known bills are paid${kept}.`;

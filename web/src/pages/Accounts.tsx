@@ -1,10 +1,13 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { api, type Account } from "../api";
+import { useQuery } from "@tanstack/react-query";
+import { api, type Account, type Dashboard } from "../api";
 import { Icon } from "../components/Icon";
 import { TransferModal } from "../components/EntryForms";
 import { RatesNotice } from "../components/RatesNotice";
-import { BigMoney, ErrorNote, Field, Modal, MoneyInput, PageSkeleton, Sparkline, Stats } from "../components/ui";
+import { PageHero } from "../components/PageHero";
+import { AmountInput, Chips, Heading, IconChoice, Line, Lines, MainButton, Sheet } from "../components/Sheet";
+import { BigMoney, ErrorNote, PageSkeleton, Sparkline } from "../components/ui";
 import { useAccounts, useAction, useMe } from "../hooks";
 import { ASSET_TYPES, cx, LIABILITY_TYPES, money, TYPE_ICONS, TYPE_LABELS } from "../lib";
 
@@ -61,8 +64,25 @@ function Group({ type, list, currency }: { type: string; list: Account[]; curren
   );
 }
 
+const SHADES = [1, 2, 3, 4, 5, 6].map((n) => `var(--hero-mix-${n})`);
+/** What you own, split by kind of account. */
+function Mix({ groups, currency }: { groups: { t: string; list: Account[] }[]; currency: string }) {
+  const parts = groups.map((g) => ({ t: g.t, total: g.list.reduce((n, a) => n + (a.is_active ? Math.max(0, a.balance_converted) : 0), 0) })).filter((p) => p.total > 0).sort((a, b) => b.total - a.total);
+  const all = parts.reduce((n, p) => n + p.total, 0);
+  if (!all) return null;
+  return (
+    <div className="my-3 w-full">
+      <div className="flex h-3 gap-1">{parts.map((p, i) => <div key={p.t} className="min-w-1 rounded-full" style={{ flexGrow: p.total / all, flexBasis: 0, background: SHADES[i] }} />)}</div>
+      <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[13px]">
+        {parts.map((p, i) => <li key={p.t} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: SHADES[i] }} />{TYPE_LABELS[p.t] ?? p.t}<span className="hero-muted tabular-nums">{money(p.total, currency, { maximumFractionDigits: 0 })} · {Math.round((p.total / all) * 100)}%</span></li>)}
+      </ul>
+    </div>
+  );
+}
+
 export default function Accounts() {
   const { data, isLoading } = useAccounts();
+  const moved = useQuery({ queryKey: ["dashboard", "30d"], queryFn: () => api<Dashboard>("/api/dashboard?period=30d") }).data?.net_worth.change;
   const [adding, setAdding] = useState(false);
   const [transfer, setTransfer] = useState(false);
   if (isLoading || !data) return <PageSkeleton />;
@@ -72,18 +92,12 @@ export default function Accounts() {
   const liabilities = groups(LIABILITY_TYPES);
   return (
     <div className="page">
-      <div className="page-head">
-        <h1 className="page-title">Accounts</h1>
-        <div className="flex items-center gap-2">
-          <button className="btn" onClick={() => setTransfer(true)}><Icon name="swap" className="h-4 w-4" />Transfer</button>
-          <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" className="h-4 w-4" />Add</button>
-        </div>
-      </div>
+      <PageHero label={`Net worth across ${data.accounts.filter((a) => a.is_active).length} accounts`} value={<BigMoney value={data.net_worth} currency={cur} centsClass="hero-muted" />}
+        chips={[moved !== undefined && Math.abs(moved) >= 0.005 && `${moved > 0 ? "+" : "−"}${money(Math.abs(moved), cur, { maximumFractionDigits: 0 })} in 30 days`]}
+        facts={[{ label: "You own", value: money(data.assets, cur, { maximumFractionDigits: 0 }) }, { label: "You owe", value: money(data.liabilities, cur, { maximumFractionDigits: 0 }) }]}
+        controls={<Mix groups={assets} currency={cur} />}
+        actions={<><button className="hero-btn" onClick={() => setTransfer(true)}>Transfer</button><button className="hero-btn hero-btn-main" onClick={() => setAdding(true)}><Icon name="plus" className="h-4 w-4" />Add account</button></>} />
       <RatesNotice />
-      <Stats items={[
-        { label: "Assets", value: <BigMoney value={data.assets} currency={cur} /> },
-        { label: "Liabilities", value: <BigMoney value={data.liabilities} currency={cur} /> },
-      ]} />
       {assets.map((g) => <Group key={g.t} type={g.t} list={g.list} currency={cur} />)}
       {liabilities.length > 0 && <h2 className="section-title mt-4">Liabilities</h2>}
       {liabilities.map((g) => <Group key={g.t} type={g.t} list={g.list} currency={cur} />)}
@@ -100,42 +114,38 @@ function NewAccountModal({ onClose }: { onClose: () => void }) {
   const [type, setType] = useState("Depository");
   const [name, setName] = useState("");
   const [subtype, setSubtype] = useState("");
-  const [balance, setBalance] = useState("0");
+  const [balance, setBalance] = useState("");
   const [currency, setCurrency] = useState(me?.currency ?? "USD");
   const [date, setDate] = useState("");
   const save = useAction(
     () => api<{ id: string }>("/api/accounts", { method: "POST", body: { name, type, subtype: subtype || null, balance: Number(balance), currency, date: date || undefined } }),
     (r) => { onClose(); nav(`/accounts/${r.id}`); },
   );
-  const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(); };
   const liability = LIABILITY_TYPES.includes(type);
+  const choices = (types: string[]) => (
+    <div className="grid grid-cols-3 gap-1">
+      {types.map((t) => <IconChoice key={t} on={type === t} name={TYPE_LABELS[t]!} onClick={() => { setType(t); setSubtype(""); }} icon={<span className="icon-circle"><Icon name={TYPE_ICONS[t] ?? "accounts"} /></span>} />)}
+    </div>
+  );
   return (
-    <Modal title="New account" onClose={onClose}>
-      <form onSubmit={submit} className="space-y-3">
-        <Field label="Type">
-          <select className="input" value={type} onChange={(e) => { setType(e.target.value); setSubtype(""); }}>
-            <optgroup label="Assets">{ASSET_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}</optgroup>
-            <optgroup label="Liabilities">{LIABILITY_TYPES.map((t) => <option key={t} value={t}>{TYPE_LABELS[t]}</option>)}</optgroup>
-          </select>
-        </Field>
-        <Field label="Name"><input className="input" required autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. DBS Savings" /></Field>
-        {SUBTYPES[type] && (
-          <Field label="Subtype">
-            <select className="input" value={subtype} onChange={(e) => setSubtype(e.target.value)}>
-              <option value="">—</option>{SUBTYPES[type]!.map((s) => <option key={s} value={s}>{s.replace(/_/g, " ")}</option>)}
-            </select>
-          </Field>
-        )}
-        <div className="grid grid-cols-2 gap-3">
-          <div><span className="label">{liability ? "Amount owed" : "Current balance"}</span><MoneyInput currency={currency} allowNegative value={balance} onChange={setBalance} /></div>
-          <Field label="Currency"><input className="input uppercase" maxLength={3} minLength={3} required value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></Field>
-        </div>
-        <Field label="Balance as of" hint="Defaults to yesterday so transactions you add today are applied on top.">
-          <input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-        </Field>
-        <ErrorNote error={save.error} />
-        <div className="flex justify-end gap-2"><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={save.isPending}>Create account</button></div>
-      </form>
-    </Modal>
+    <Sheet title="New account" onClose={onClose} onSubmit={() => save.mutate()}
+      hero={<>
+        <AmountInput balance label={liability ? "Amount owed" : "Current balance"} currency={currency} value={balance} onChange={setBalance} />
+        <p className="hero-muted h-6 text-center text-xs">{liability ? "Amount owed" : "Current balance"}</p>
+      </>}
+      footer={<MainButton disabled={save.isPending}>{save.isPending ? "Creating…" : "Create account"}</MainButton>}>
+      <input className="input !h-12 !rounded-2xl !px-4 !text-[15px]" required autoFocus aria-label="Name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name, e.g. DBS Savings" autoComplete="off" />
+      <div role="group" aria-label="Something you own"><Heading>Something you own</Heading>{choices(ASSET_TYPES)}</div>
+      <div role="group" aria-label="Something you owe"><Heading>Something you owe</Heading>{choices(LIABILITY_TYPES)}</div>
+      {SUBTYPES[type] && <div><Heading note="Optional">Kind of account</Heading><Chips label="Kind of account" options={SUBTYPES[type]!.map((s) => ({ id: s, name: s.replace(/_/g, " ") }))} on={[subtype]} onToggle={(s) => setSubtype(s === subtype ? "" : s)} /></div>}
+      <div>
+        <Lines>
+          <Line icon="coin" label="Currency"><input className="line-input w-16 text-right uppercase" aria-label="Currency" maxLength={3} minLength={3} required value={currency} onChange={(e) => setCurrency(e.target.value.toUpperCase())} /></Line>
+          <Line icon="calendar" label="Balance as of"><input className="line-input" type="date" aria-label="Balance as of" value={date} onChange={(e) => setDate(e.target.value)} /></Line>
+        </Lines>
+        <p className="muted mt-1.5 text-xs">Leave the date empty for yesterday, so transactions you add today count on top.</p>
+      </div>
+      <ErrorNote error={save.error} />
+    </Sheet>
   );
 }

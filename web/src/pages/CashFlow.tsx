@@ -3,10 +3,10 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { ResponsiveContainer, Sankey, Tooltip } from "recharts";
 import { api, qs } from "../api";
-import { CatBadge, Empty, PageSkeleton, Pills, seriesColor, Stats } from "../components/ui";
-import { ReportTabs } from "../components/PageTabs";
-import { cx, fmtDate, money } from "../lib";
-import { bounds, type Range } from "../ranges";
+import { HeroSelect, PageHero, ReportTabs } from "../components/PageHero";
+import { BigMoney, CatBadge, Empty, PageSkeleton, Pills, seriesColor } from "../components/ui";
+import { fmtDate, money } from "../lib";
+import { bounds, RANGE_LABELS, RANGE_OPTIONS, type Range } from "../ranges";
 
 interface Node { id: string; name: string; color: string; icon: string | null; amount: number }
 interface Totals { income: number; expenses: number; net: number; savings_rate: number | null }
@@ -14,11 +14,6 @@ interface Resp {
   currency: string; from: string; to: string; income: Node[]; expenses: Node[];
   totals: Totals; previous: Totals & { from: string; to: string };
 }
-
-const RANGES: { value: Range; label: string }[] = [
-  { value: "month", label: "This month" }, { value: "last", label: "Last month" }, { value: "3m", label: "3M" },
-  { value: "6m", label: "6M" }, { value: "ytd", label: "YTD" }, { value: "12m", label: "12M" },
-];
 
 const GREY = "var(--color-zinc-300)";
 /** The kit's chart order, biggest first. */
@@ -51,13 +46,11 @@ function build(d: Resp) {
 
 const pct = (n: number | null) => (n === null ? "—" : `${Math.round(n * 100)}%`);
 
-function Delta({ now, before, good }: { now: number; before: number; good: "up" | "down" }) {
-  if (!before) return null;
-  const change = (now - before) / Math.abs(before);
-  if (Math.abs(change) < 0.005) return <span>no change</span>;
-  const better = good === "up" ? change > 0 : change < 0;
-  return <span className={cx("tabular-nums", better ? "text-emerald-700" : "text-red-600")}>{change > 0 ? "↑" : "↓"} {Math.abs(Math.round(change * 100))}% vs previous</span>;
-}
+const versus = (now: number, before: number) => {
+  if (!before) return undefined;
+  const change = Math.round(((now - before) / Math.abs(before)) * 100);
+  return change === 0 ? "No change" : `${Math.abs(change)}% ${change > 0 ? "more" : "less"}`;
+};
 
 export default function CashFlowPage() {
   const [range, setRange] = useState<Range>("3m");
@@ -95,20 +88,13 @@ export default function CashFlowPage() {
 
   return (
     <div className="page">
-      <div className="page-head">
-        <div>
-          <h1 className="page-title">Reports</h1>
-        </div>
-        <div className="max-w-full overflow-x-auto"><Pills value={range} onChange={setRange} options={RANGES} /></div>
-      </div>
-      <ReportTabs />
-
-      <Stats items={[
-        { label: "Income", value: money(t.income, cur, { maximumFractionDigits: 0 }), note: <Delta now={t.income} before={d.previous.income} good="up" /> },
-        { label: "Expenses", value: money(t.expenses, cur, { maximumFractionDigits: 0 }), note: <Delta now={t.expenses} before={d.previous.expenses} good="down" /> },
-        { label: "Net", value: money(t.net, cur, { maximumFractionDigits: 0 }), note: <Delta now={t.net} before={d.previous.net} good="up" />, bad: t.net < 0 },
-        { label: "Savings rate", value: pct(t.savings_rate), note: d.previous.savings_rate !== null ? `${pct(d.previous.savings_rate)} previously` : undefined },
-      ]} />
+      <PageHero label={`${t.net < 0 ? "Overspent" : "Saved"} · ${RANGE_LABELS[range]}`} value={<BigMoney value={Math.abs(t.net)} currency={cur} centsClass="hero-muted" />}
+        chips={[t.savings_rate !== null && t.net >= 0 && `${pct(t.savings_rate)} of income`, d.previous.savings_rate !== null && `${money(d.previous.net, cur, { maximumFractionDigits: 0 })} the period before`]}
+        facts={[
+          { label: "Income", value: money(t.income, cur, { maximumFractionDigits: 0 }), note: versus(t.income, d.previous.income) },
+          { label: "Spent", value: money(t.expenses, cur, { maximumFractionDigits: 0 }), note: versus(t.expenses, d.previous.expenses) },
+        ]}
+        controls={<ReportTabs />} actions={<HeroSelect label="Date range" value={range} options={RANGE_OPTIONS.filter((r) => r.value !== "all")} onChange={setRange} />} />
 
       {empty ? <Empty>No income or spending in this period.</Empty> : (
         <section className="card overflow-hidden">

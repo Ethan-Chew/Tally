@@ -5,12 +5,13 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
 import { api, qs, type Entry } from "../api";
 import { EntryList } from "../components/EntryList";
 import { TransactionModal } from "../components/EntryForms";
-import { ReportTabs } from "../components/PageTabs";
-import { Empty, LoadMore, PageSkeleton, Pills, seriesColor, Stats, TIP } from "../components/ui";
+import { HeroSelect, PageHero, ReportTabs } from "../components/PageHero";
+import { BigMoney, Empty, LoadMore, PageSkeleton, Pills, seriesColor, TIP } from "../components/ui";
 import { useEntries } from "../hooks";
 import { axisNum, cx, fmtDate, money } from "../lib";
-import { bounds, RANGE_LABELS, type Range } from "../ranges";
+import { bounds, RANGE_LABELS, RANGE_OPTIONS, type Range } from "../ranges";
 
+interface Flow { income: number; expenses: number }
 interface Series { id: string | null; name: string; color: string | null; total: number; values: number[] }
 interface Resp {
   currency: string; from: string; to: string; months: string[]; series: Series[]; total: number;
@@ -31,6 +32,7 @@ export default function ReportsPage() {
   const [editing, setEditing] = useState<Entry | null>(null);
   const { from, to } = useMemo(() => bounds(range), [range]);
   const q = useQuery({ queryKey: ["reports", from, to, group, kind], queryFn: () => api<Resp>(`/api/reports${qs({ from, to, group, kind })}`), placeholderData: (p) => p });
+  const flow = useQuery({ queryKey: ["cashflow", from, to, "parent"], queryFn: () => api<{ totals: Flow; previous: Flow }>(`/api/cashflow${qs({ from, to, group: "parent" })}`), enabled: range !== "all" });
   const d = q.data;
   const series = useMemo(() => d?.series.map((s, i) => ({ ...s, key: s.id ?? s.name, color: seriesColor(i) })) ?? [], [d]);
   const rows = useMemo(() => d?.months.map((m, i) => ({ month: m, ...Object.fromEntries(series.map((s, j) => [`s${j}`, s.values[i]])) })) ?? [], [d, series]);
@@ -40,6 +42,10 @@ export default function ReportsPage() {
 
   if (!d) return <PageSkeleton />;
   const cur = d.currency;
+  const side = kind === "expense" ? "expenses" : "income";
+  const prior = range !== "all" ? flow.data?.previous[side] : undefined;
+  const change = prior ? Math.round(((flow.data!.totals[side] - prior) / prior) * 100) : null;
+  const biggest = series.find((s) => s.id);
   const title = `${kind === "expense" ? "Spending" : "Income"} by ${GROUP_LABEL[group]}`;
   const start = d.from > "2001-01-01" ? d.from : `${d.months[0] ?? d.from.slice(0, 7)}-01`;
   const pct = (n: number) => (d.total ? ` (${((n / d.total) * 100).toFixed(1)}%)` : "");
@@ -63,20 +69,14 @@ export default function ReportsPage() {
 
   return (
     <div className="page">
-      <div className="page-head">
-        <h1 className="page-title">Reports</h1>
-        <select className="input !h-9 !w-auto !rounded-full !text-[13px]" aria-label="Date range" value={range} onChange={(e) => { setRange(e.target.value as Range); setSel(null); }}>
-          {(Object.keys(RANGE_LABELS) as Range[]).map((r) => <option key={r} value={r}>{RANGE_LABELS[r]}</option>)}
-        </select>
-      </div>
-      <ReportTabs />
-
-      <Stats items={[
-        { label: kind === "expense" ? "Total spending" : "Total income", value: money(d.summary.total, cur, { maximumFractionDigits: 0 }) },
-        { label: "Transactions", value: d.summary.count.toLocaleString() },
-        { label: "Average", value: money(d.summary.average, cur) },
-        { label: "Largest", value: money(d.summary.largest, cur) },
-      ]} />
+      <PageHero label={`${kind === "expense" ? "Spent" : "Earned"} · ${RANGE_LABELS[range]}`} value={<BigMoney value={d.summary.total} currency={cur} centsClass="hero-muted" />}
+        chips={[change !== null && (change === 0 ? "Same as the period before" : `${Math.abs(change)}% ${change > 0 ? "more" : "less"} than the period before`)]}
+        facts={[
+          ...(biggest ? [{ label: `Top ${GROUP_LABEL[group]}`, value: biggest.name, note: money(biggest.total, cur, { maximumFractionDigits: 0 }) }] : []),
+          { label: "Largest", value: money(d.summary.largest, cur, { maximumFractionDigits: 0 }), note: "One transaction" },
+          { label: "Average", value: money(d.summary.average, cur, { maximumFractionDigits: 0 }), note: `Over ${d.summary.count.toLocaleString()}` },
+        ]}
+        controls={<ReportTabs />} actions={<HeroSelect label="Date range" value={range} options={RANGE_OPTIONS} onChange={(v) => { setRange(v); setSel(null); }} />} />
 
       <section className="card">
         <div className="card-head flex-wrap">
@@ -97,7 +97,7 @@ export default function ReportsPage() {
                   <Pie data={series} dataKey="total" nameKey="name" innerRadius="68%" outerRadius="100%" paddingAngle={1} stroke="none" onClick={(_, i) => setSel(series[i]!.key === sel ? null : series[i]!.key)} onMouseEnter={(_, i) => setHover(series[i]!.key)} onMouseLeave={() => setHover(null)}>
                     {series.map((s) => <Cell key={s.key} fill={s.color} fillOpacity={sel && sel !== s.key ? 0.3 : 1} className="cursor-pointer outline-none" />)}
                   </Pie>
-                  <Tooltip formatter={(v, n) => [money(Number(v), cur), n]} contentStyle={TIP} />
+                  <Tooltip formatter={(v, n) => [money(Number(v), cur), n]} {...TIP} />
                 </PieChart>
               </ResponsiveContainer>
               <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
@@ -127,7 +127,7 @@ export default function ReportsPage() {
                 <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
                 <XAxis dataKey="month" tickFormatter={monthShort} tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} interval="preserveStartEnd" minTickGap={16} />
                 <YAxis tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} width={44} tickFormatter={axisNum} />
-                <Tooltip cursor={{ fill: "var(--color-zinc-50)" }} labelFormatter={(m) => new Date(m + "-01T00:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })} formatter={(v, n) => [money(Number(v), cur), series[Number(String(n).slice(1))]?.name ?? ""]} contentStyle={TIP} />
+                <Tooltip cursor={{ fill: "var(--color-zinc-50)" }} labelFormatter={(m) => new Date(m + "-01T00:00:00").toLocaleDateString(undefined, { month: "long", year: "numeric" })} formatter={(v, n) => [money(Number(v), cur), series[Number(String(n).slice(1))]?.name ?? ""]} {...TIP} />
                 {series.map((s, j) => <Bar key={s.key} dataKey={`s${j}`} stackId="a" fill={s.color} maxBarSize={44} radius={j === series.length - 1 ? [4, 4, 0, 0] : 0} />)}
               </BarChart>
             </ResponsiveContainer>

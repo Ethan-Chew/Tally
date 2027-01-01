@@ -1,14 +1,18 @@
-import { useState, type FormEvent } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api, type Rule, type RuleMatch } from "../api";
 import { Amount } from "../components/EntryList";
 import { Icon } from "../components/Icon";
-import { BackTitle, Empty, ErrorNote, Field, Modal, PageSkeleton, Skeleton } from "../components/ui";
-import { useAction, useCategories, useMerchants, useRules, useTags } from "../hooks";
+import { CategoryPicker } from "../components/EntryForms";
+import { PageHero } from "../components/PageHero";
+import { ask, Chips, Heading, Lead, MainButton, Sheet } from "../components/Sheet";
+import { Empty, ErrorNote, Field, PageSkeleton, Skeleton } from "../components/ui";
+import { useAction, useCategories, useMerchants, useReview, useRules, useTags } from "../hooks";
 import { cx, fmtDate } from "../lib";
 
 export default function RulesPage() {
   const rules = useRules().data, categories = useCategories().data, merchants = useMerchants().data, tags = useTags().data;
+  const waiting = useReview().data?.uncategorized;
   const [editing, setEditing] = useState<Rule | "new" | null>(null);
   const [applying, setApplying] = useState<Rule | null>(null);
   const remove = useAction((id: string) => api(`/api/rules/${id}`, { method: "DELETE" }));
@@ -24,10 +28,8 @@ export default function RulesPage() {
 
   return (
     <div className="page">
-      <div className="page-head">
-        <BackTitle to="/settings" back="Back to settings">Rules</BackTitle>
-        <button className="btn btn-primary" onClick={() => setEditing("new")}><Icon name="plus" className="h-4 w-4" />New rule</button>
-      </div>
+      <PageHero back={{ to: "/settings", label: "Back to settings" }} title="Rules" facts={waiting ? [{ label: "No category", value: `${waiting} to sort`, to: "/review" }] : []}
+        actions={<button className="hero-btn hero-btn-main" onClick={() => setEditing("new")}><Icon name="plus" className="h-4 w-4" />New rule</button>} />
       <p className="muted text-[13px]">Rules fill in blanks on imported and new transactions. They never change something already set. When two match, the one higher up wins.</p>
       <ErrorNote error={remove.error ?? order.error} />
       <section className="card overflow-hidden">
@@ -43,7 +45,7 @@ export default function RulesPage() {
                   <button className="btn" onClick={() => setApplying(r)}>Apply to past</button>
                   {i > 0 && <button className="icon-btn" title="Move up" aria-label={`Move ${r.text} up`} disabled={order.isPending} onClick={() => moveUp(i)}><Icon name="arrowUp" className="h-4 w-4" /></button>}
                   <button className="icon-btn" title="Edit" aria-label={`Edit ${r.text}`} onClick={() => setEditing(r)}><Icon name="edit" /></button>
-                  <button className="icon-btn hover:!bg-red-50 hover:!text-red-600" title="Delete" aria-label={`Delete ${r.text}`} disabled={remove.isPending} onClick={() => confirm(`Delete the rule for "${r.text}"? Transactions it filled in stay as they are.`) && remove.mutate(r.id)}><Icon name="trash" /></button>
+                  <button className="icon-btn hover:!bg-red-50 hover:!text-red-600" title="Delete" aria-label={`Delete ${r.text}`} disabled={remove.isPending} onClick={async () => { if (await ask({ title: `Delete the rule for “${r.text}”?`, text: "Transactions it filled in stay as they are." })) remove.mutate(r.id); }}><Icon name="trash" /></button>
                 </div>
               </li>
             ))}
@@ -64,26 +66,21 @@ function RuleModal({ rule, merchantName, onClose }: { rule?: Rule; merchantName:
   const [tagIds, setTagIds] = useState(rule?.tag_ids ?? []);
   const save = useAction(() => api(rule ? `/api/rules/${rule.id}` : "/api/rules", { method: rule ? "PUT" : "POST", body: { text, category_id: category || null, merchant_name: merchant.trim() || null, tag_ids: tagIds } }), onClose);
   const nothing = !category && !merchant.trim() && !tagIds.length;
-  const kind = (k: string) => categories.filter((c) => c.classification === k).map((c) => <option key={c.id} value={c.id}>{c.name}</option>);
   return (
-    <Modal title={rule ? "Edit rule" : "New rule"} onClose={onClose}>
-      <form className="space-y-4" onSubmit={(e: FormEvent) => { e.preventDefault(); save.mutate(); }}>
-        <Field label="When the description contains"><input className="input" required minLength={2} maxLength={120} autoFocus value={text} placeholder="GRAB" onChange={(e) => setText(e.target.value)} /></Field>
-        <Field label="Category"><select className="input" value={category} onChange={(e) => setCategory(e.target.value)}><option value="">Don't set</option><optgroup label="Expense">{kind("expense")}</optgroup><optgroup label="Income">{kind("income")}</optgroup></select></Field>
-        <Field label="Merchant"><input className="input" list="rule-merchants" maxLength={80} value={merchant} placeholder="Don't set" autoComplete="off" onChange={(e) => setMerchant(e.target.value)} /></Field>
-        <datalist id="rule-merchants">{merchants.map((m) => <option key={m.id} value={m.name} />)}</datalist>
-        {tags.length > 0 && (
-          <div>
-            <span className="label">Tags</span>
-            <div className="flex flex-wrap gap-1.5">
-              {tags.map((t) => { const on = tagIds.includes(t.id); return <button type="button" key={t.id} aria-pressed={on} onClick={() => setTagIds(on ? tagIds.filter((x) => x !== t.id) : [...tagIds, t.id])} className={cx("pill border", on ? "text-white" : "muted border-zinc-200")} style={on ? { background: t.color, borderColor: t.color } : undefined}>{t.name}</button>; })}
-            </div>
-          </div>
-        )}
-        <ErrorNote error={save.error} />
-        <div className="flex justify-end gap-2"><button type="button" className="btn" onClick={onClose}>Cancel</button><button className="btn btn-primary" disabled={save.isPending || nothing}>Save</button></div>
-      </form>
-    </Modal>
+    <Sheet title={rule ? "Edit rule" : "New rule"} onClose={onClose} onSubmit={() => save.mutate()}
+      hero={(
+        <label className="block px-5 pt-5 text-center">
+          <span className="hero-muted text-[13px]">When the description contains</span>
+          <input className="amount-input mt-1 w-full bg-transparent text-center text-[32px] font-semibold tracking-tight outline-none" required minLength={2} maxLength={120} autoFocus={!rule} autoComplete="off" value={text} placeholder="e.g. GRAB" onChange={(e) => setText(e.target.value)} />
+        </label>
+      )}
+      footer={<MainButton disabled={save.isPending || nothing}>{save.isPending ? "Saving…" : nothing ? "Choose what to fill in" : rule ? "Save changes" : "Add rule"}</MainButton>}>
+      <CategoryPicker type={categories.find((c) => c.id === category)?.classification ?? "expense"} value={category} onChange={setCategory} />
+      <Field label="Merchant"><input className="input" list="rule-merchants" maxLength={80} value={merchant} placeholder="Optional" autoComplete="off" onChange={(e) => setMerchant(e.target.value)} /></Field>
+      <datalist id="rule-merchants">{merchants.map((m) => <option key={m.id} value={m.name} />)}</datalist>
+      {tags.length > 0 && <div><Heading note="Optional">Tags</Heading><Chips label="Tags" options={tags} on={tagIds} onToggle={(t) => setTagIds(tagIds.includes(t) ? tagIds.filter((x) => x !== t) : [...tagIds, t])} /></div>}
+      <ErrorNote error={save.error} />
+    </Sheet>
   );
 }
 
@@ -92,26 +89,23 @@ function ApplyModal({ rule, what, onClose }: { rule: Rule; what: string; onClose
   const apply = useAction(() => api(`/api/rules/${rule.id}/apply`, { method: "POST" }), onClose);
   const d = q.data;
   return (
-    <Modal title="Apply to past transactions" onClose={onClose}>
-      {!d ? <Skeleton className="h-32 w-full" /> : (
-        <div className="space-y-4">
-          <p className="text-[13px]">{d.total ? `${d.total} past transaction${d.total === 1 ? "" : "s"} containing “${rule.text}” ${d.total === 1 ? "has" : "have"} a blank to fill in: ${what}.` : `No past transaction containing “${rule.text}” has a blank to fill in.`}</p>
-          {d.total > 0 && (
-            <ul className="max-h-72 divide-y divide-zinc-100 overflow-y-auto">
-              {d.rows.map((r) => (
-                <li key={r.id} className="flex items-center justify-between gap-4 py-2.5 text-[13px]">
-                  <div className="min-w-0"><div className="truncate font-medium">{r.name}</div><div className="muted text-xs">{fmtDate(r.date)} · {r.account_name}</div></div>
-                  <Amount amount={r.amount} currency={r.currency} className="shrink-0" />
-                </li>
-              ))}
-            </ul>
-          )}
-          {d.total > d.rows.length && <p className="muted text-xs">And {d.total - d.rows.length} more.</p>}
-          <ErrorNote error={apply.error} />
-          <div className="flex justify-end gap-2"><button className="btn" onClick={onClose}>{d.total ? "Cancel" : "Close"}</button>{d.total > 0 && <button className="btn btn-primary" disabled={apply.isPending} onClick={() => apply.mutate()}>Fill in {d.total}</button>}</div>
+    <Sheet title="Apply to past transactions" onClose={onClose}
+      hero={<Lead label={`Containing “${rule.text}”`} note={d && d.total > 0 ? `Will be filled in with ${what}` : undefined}>{!d ? "Looking…" : d.total ? `${d.total} transaction${d.total === 1 ? "" : "s"}` : "Nothing to fill in"}</Lead>}
+      footer={d && d.total > 0 ? <MainButton disabled={apply.isPending} onClick={() => apply.mutate()}>{apply.isPending ? "Filling in…" : `Fill in ${d.total}`}</MainButton> : <MainButton onClick={onClose}>Close</MainButton>}>
+      {!d ? !q.error && <Skeleton className="h-32 w-full" /> : d.total > 0 ? (
+        <div>
+          <ul className="divide-y divide-zinc-100 rounded-2xl bg-surface px-4">
+            {d.rows.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-4 py-3 text-[14px]">
+                <div className="min-w-0"><div className="truncate font-medium">{r.name}</div><div className="muted mt-0.5 text-xs">{fmtDate(r.date)} · {r.account_name}</div></div>
+                <Amount amount={r.amount} currency={r.currency} className="shrink-0 font-semibold" />
+              </li>
+            ))}
+          </ul>
+          {d.total > d.rows.length && <p className="muted mt-2 text-center text-xs">And {d.total - d.rows.length} more.</p>}
         </div>
-      )}
-      <ErrorNote error={q.error} />
-    </Modal>
+      ) : <p className="muted text-center text-[14px]">Every past transaction containing “{rule.text}” already has what this rule fills in.</p>}
+      <ErrorNote error={apply.error ?? q.error} />
+    </Sheet>
   );
 }

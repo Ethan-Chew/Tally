@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { Icon } from "../components/Icon";
+import { PageHero } from "../components/PageHero";
 import { ErrorNote, Field, PageSkeleton } from "../components/ui";
 import { useAction, useMe, useRates } from "../hooks";
 import { cx, fmtDate } from "../lib";
@@ -89,7 +90,9 @@ export default function Settings() {
 
   return (
     <div className="page">
-      <div className="page-head"><h1 className="page-title">Settings</h1></div>
+      <PageHero label="Settings · Last backup" value={!sys ? "…" : sys.backups.latest[0] ? ago(sys.backups.latest[0].modified).replace(/^./, (c) => c.toUpperCase()) : "Never"}
+        facts={sys ? [{ label: "Backups kept", value: String(sys.backups.count) }] : []}
+        actions={<button className="hero-btn hero-btn-main" disabled={backup.isPending} onClick={() => backup.mutate(undefined, { onSuccess: () => system.refetch() })}>{backup.isPending ? "Backing up…" : "Back up now"}</button>} />
 
       <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
       <div className="page min-w-0">
@@ -135,9 +138,6 @@ export default function Settings() {
                 <div className="muted mt-0.5 break-all text-xs">{sys.backups.dir}{sys.backups.mirror ? ` + ${sys.backups.mirror}` : ""}</div>
                 {sys.backups.latest[0] && <div className="muted mt-0.5 text-xs">{sys.backups.count} saved · latest {size(sys.backups.latest[0].size)}</div>}
               </div>
-              <button className="btn btn-primary shrink-0" disabled={backup.isPending} onClick={() => backup.mutate(undefined, { onSuccess: () => system.refetch() })}>
-                {backup.isPending ? "Backing up…" : "Back up now"}
-              </button>
             </div>
             <ErrorNote error={backup.error} />
             <p className="muted text-xs">Schedule automatic backups, add a second folder, or move the database: see docs/DATABASE.md.</p>

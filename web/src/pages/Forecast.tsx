@@ -1,12 +1,10 @@
 import { useEffect, useState } from "react";
-import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type Forecast as Data } from "../api";
 import { Icon } from "../components/Icon";
-import { PlanTabs } from "../components/PageTabs";
-import { BigMoney, Empty, ErrorNote, MoneyInput, PageSkeleton, Pills, Stats, TIP } from "../components/ui";
+import { PageHero, PlanTabs } from "../components/PageHero";
+import { BigMoney, Empty, ErrorNote, MoneyInput, PageSkeleton, Pills } from "../components/ui";
 import { useAction, useForecast } from "../hooks";
-import { safeText } from "../components/SafeToSpend";
-import { axisNum, cx, fmtDate, money } from "../lib";
+import { cx, fmtDate, money } from "../lib";
 
 const RANGES = [{ value: "30", label: "30 days" }, { value: "60", label: "60 days" }, { value: "90", label: "90 days" }] as const;
 const KIND = { bill: "Bill", income: "Income", transfer: "Transfer", scheduled: "Scheduled" };
@@ -22,50 +20,29 @@ export default function ForecastPage() {
   const end = series.at(-1)!;
   const low = series.reduce((m, d) => (d.balance < m.balance ? d : m));
   const events = f.events.filter((e) => e.date <= end.date);
+  const left = new Map(series.map((d) => [d.date, d.balance])); // the balance once that day is over
+  const overdue = f.events.filter((e) => e.late && e.amount < 0);
   const whole = { maximumFractionDigits: 0 };
 
   return (
     <div className="page">
-      <div className="page-head">
-        <h1 className="page-title">Forecast</h1>
-        <Pills value={range} options={[...RANGES]} onChange={setRange} />
-      </div>
-      <PlanTabs />
-
-      <section className="card">
-        <div className="px-5 pt-6 sm:px-6 sm:pt-6">
-          <div className="eyebrow">Safe to spend</div>
-          <div className={cx("hero-num mt-2", f.safe_to_spend < 0 && "text-red-600")}><BigMoney value={Math.max(0, f.safe_to_spend)} currency={cur} /></div>
-          <p className="muted mt-3 text-[13px]">{safeText(f)}</p>
-        </div>
-        <div className="mt-5 h-60 px-2 pb-4">
-          <ResponsiveContainer width="100%" height="100%">
-            <AreaChart data={series} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
-              <defs>
-                <linearGradient id="fc" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--color-brand)" stopOpacity={0.16} />
-                  <stop offset="100%" stopColor="var(--color-brand)" stopOpacity={0} />
-                </linearGradient>
-              </defs>
-              <XAxis dataKey="date" tickFormatter={short} tick={{ fontSize: 11, fill: "var(--chart-axis)" }} minTickGap={48} axisLine={false} tickLine={false} />
-              <YAxis width={44} tickFormatter={axisNum} tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} />
-              <Tooltip formatter={(v) => money(Number(v), cur)} labelFormatter={(l) => fmtDate(String(l))} contentStyle={TIP} />
-              {low.balance < 0 && <ReferenceLine y={0} stroke="var(--chart-axis)" strokeDasharray="3 3" />}
-              <Area isAnimationActive={false} type="stepAfter" dataKey="balance" name="Projected" stroke="var(--color-brand)" strokeWidth={2} fill="url(#fc)" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      <Stats items={[
-        { label: "Now", value: money(f.available, cur, whole), note: f.owed ? `${money(f.cash, cur, whole)} cash, ${money(f.owed, cur, whole)} owed on cards` : "In your cash accounts" },
-        { label: `On ${short(end.date)}`, value: money(end.balance, cur, whole), note: "Projected" },
-        { label: "Lowest", value: money(low.balance, cur, whole), note: short(low.date), bad: low.balance < 0 },
-        { label: "Everyday spending", value: money(f.everyday_per_day, cur, whole), note: "A day, from the last 12 weeks" },
-      ]} />
+      <PageHero label={`Safe to spend ${f.payday ? `before payday on ${short(f.payday.date)}` : `until ${short(f.safe_until)}`}`} value={<BigMoney value={Math.max(0, f.safe_to_spend)} currency={cur} centsClass="hero-muted" />}
+        chips={[f.safe_to_spend < 0 && `Short by ${money(-f.safe_to_spend, cur)}`, overdue.length > 0 && `Overdue: ${overdue.map((e) => e.name).join(", ")}`]}
+        facts={[
+          { label: f.owed ? "Cash, less cards" : "Cash now", value: money(f.available, cur, whole) },
+          { label: "Bills until then", value: `−${money(f.available - f.buffer - f.safe_to_spend, cur, whole)}` },
+          ...(f.buffer ? [{ label: "Kept aside", value: `−${money(f.buffer, cur, whole)}` }] : []),
+        ]}
+        controls={<PlanTabs />} />
 
       <section className="card overflow-hidden">
-        <div className="card-head"><h2 className="section-title">Coming up</h2></div>
+        <div className="card-head flex-wrap">
+          <div>
+            <h2 className="section-title">Coming up</h2>
+            <p className="card-sub">About {money(end.balance, cur, whole)} left on {short(end.date)}, counting {money(f.everyday_per_day, cur, whole)} a day of everyday spending{low.balance < 0 && <span className="font-medium text-red-600">. Runs out around {short(f.series.find((d) => d.balance < 0)!.date)}</span>}</p>
+          </div>
+          <Pills value={range} options={[...RANGES]} onChange={setRange} />
+        </div>
         <ErrorNote error={ignore.error} />
         {!events.length ? <Empty>Nothing expected. Bills and income show up here after three matching payments.</Empty> : (
           <ul className="rows">
@@ -76,7 +53,10 @@ export default function ForecastPage() {
                   <div className="truncate text-[14px] font-medium">{e.name}</div>
                   <div className={cx("mt-0.5 text-xs", e.late ? "text-amber-700" : "muted")}>{e.late ? `${e.amount < 0 ? "Overdue" : "Late"}, expected ${short(e.due)}` : `${KIND[e.kind]} · ${short(e.date)}`}</div>
                 </div>
-                <span className={cx("text-[14px] font-semibold tabular-nums", e.amount > 0 && "text-emerald-700")}>{e.amount > 0 ? "+" : "−"}{money(Math.abs(e.amount), cur)}</span>
+                <div className="shrink-0 text-right tabular-nums">
+                  <div className={cx("text-[14px] font-semibold", e.amount > 0 && "text-emerald-700")}>{e.amount > 0 ? "+" : "−"}{money(Math.abs(e.amount), cur)}</div>
+                  {events[i + 1]?.date !== e.date && left.has(e.date) && <div className={cx("mt-0.5 text-xs", left.get(e.date)! < 0 ? "text-red-600" : "muted")}>{money(left.get(e.date)!, cur, whole)} left</div>}
+                </div>
                 {e.key && <button className="icon-btn shrink-0" title="Not recurring" aria-label={`${e.name} is not recurring`} disabled={ignore.isPending} onClick={() => ignore.mutate({ key: e.key!, hidden: true })}><Icon name="eyeOff" className="h-4 w-4" /></button>}
               </li>
             ))}
@@ -119,7 +99,7 @@ function Options({ f }: { f: Data }) {
           <MoneyInput label="Keep aside" currency={f.currency} value={buffer} onChange={setBuffer} onBlur={() => Number(buffer || 0) !== f.buffer && save.mutate({ buffer: Number(buffer || 0) })} />
         </div>
         <ErrorNote error={save.error} />
-        <p className="muted text-xs">Bills whose amount changes a lot from month to month count as everyday spending, which safe to spend does not set aside.</p>
+        <p className="muted text-xs">Everyday spending is the average of the last 12 weeks. Bills whose amount changes a lot from month to month count as everyday spending, which safe to spend does not set aside.</p>
       </div>
     </section>
   );

@@ -3,8 +3,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api, qs, type EntriesResponse } from "../api";
 import { Amount } from "../components/EntryList";
 import { categoryIconName, Icon } from "../components/Icon";
-import { PlanTabs } from "../components/PageTabs";
-import { Dot, Empty, MonthNav, PageSkeleton, Row, seriesColor, Spinner, Stats } from "../components/ui";
+import { MonthNav, PageHero, PlanTabs } from "../components/PageHero";
+import { BigMoney, Dot, Empty, PageSkeleton, Row, seriesColor, Spinner } from "../components/ui";
 import { monthFromUrl, cx, fmtDate, money, monthLabel, todayStr } from "../lib";
 import { isHidden, MASK } from "../privacy";
 
@@ -64,6 +64,8 @@ export default function CalendarPage() {
   const elapsed = today.startsWith(month) ? Number(today.slice(8)) : today < month + "-01" ? 0 : daysInMonth;
   const avg = elapsed > 0 ? data.total_spent / elapsed : 0;
   const noSpend = Math.max(0, elapsed - data.spend_days);
+  const ahead = month > today.slice(0, 7); // nothing spent yet: what matters is what is due
+  const billsDue = data.upcoming.reduce((n, u) => n + (u.direction === "expense" && u.date >= today ? u.amount : 0), 0);
   const sel = byDate.get(selected);
   const dueByDate = new Map<string, Cal["upcoming"]>();
   for (const u of data.upcoming) dueByDate.set(u.date, [...(dueByDate.get(u.date) ?? []), u]);
@@ -71,18 +73,14 @@ export default function CalendarPage() {
 
   return (
     <div className="page">
-      <div className="page-head">
-        <h1 className="page-title">Calendar</h1>
-        <MonthNav label={monthLabel(month)} onPrev={() => setMonth(data.prev_month)} onNext={() => setMonth(data.next_month)} />
-      </div>
-      <PlanTabs />
-
-      <Stats items={[
-        { label: "Spent", value: money(data.total_spent, cur, { maximumFractionDigits: 0 }) },
-        { label: "Average a day", value: money(avg, cur, { maximumFractionDigits: 0 }), note: elapsed ? `Over ${elapsed} day${elapsed === 1 ? "" : "s"}` : "" },
-        { label: "Biggest day", value: data.biggest_day ? money(data.biggest_day.spent, cur, { maximumFractionDigits: 0 }) : "—", note: data.biggest_day ? fmtDate(data.biggest_day.date, { day: "numeric", month: "short" }) : "" },
-        { label: "No-spend days", value: String(noSpend), note: elapsed ? `Of ${elapsed}` : "" },
-      ]} />
+      <PageHero label={`${ahead ? "Bills due" : "Spent"} in ${monthLabel(month)}`} value={<BigMoney value={ahead ? billsDue : data.total_spent} currency={cur} centsClass="hero-muted" />}
+        chips={[!ahead && billsDue > 0 && `${money(billsDue, cur, { maximumFractionDigits: 0 })} in bills still to come`]}
+        facts={ahead ? [] : [
+          { label: "A day", value: money(avg, cur, { maximumFractionDigits: 0 }), note: "On average" },
+          { label: "Biggest day", value: data.biggest_day ? money(data.biggest_day.spent, cur, { maximumFractionDigits: 0 }) : "—", note: data.biggest_day ? fmtDate(data.biggest_day.date, { day: "numeric", month: "short" }) : undefined },
+          { label: "No-spend days", value: String(noSpend), note: elapsed ? `Of ${elapsed}` : undefined },
+        ]}
+        controls={<PlanTabs />} actions={<MonthNav label={monthLabel(month)} onPrev={() => setMonth(data.prev_month)} onNext={() => setMonth(data.next_month)} />} />
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="card self-start overflow-hidden">

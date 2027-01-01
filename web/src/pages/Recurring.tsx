@@ -2,8 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { Icon } from "../components/Icon";
-import { PlanTabs } from "../components/PageTabs";
-import { Empty, ErrorNote, PageSkeleton, Stats } from "../components/ui";
+import { PageHero, PlanTabs } from "../components/PageHero";
+import { BigMoney, Empty, ErrorNote, PageSkeleton } from "../components/ui";
 import { useAction } from "../hooks";
 import { cx, fmtDate, money, todayStr } from "../lib";
 
@@ -38,7 +38,10 @@ export default function RecurringPage() {
   const income = active.filter((i) => i.direction === "income");
   const monthlyOut = expenses.reduce((s, i) => s + i.monthly, 0);
   const monthlyIn = income.reduce((s, i) => s + i.monthly, 0);
-  const next30 = expenses.filter((i) => daysUntil(i.next_due) <= 30);
+  // everything due in the next 30 days, weekly bills as often as they come round; anything overdue counts as today
+  let due = 0;
+  for (const i of expenses) for (let n = Math.max(0, daysUntil(i.next_due)); n <= 30; n += { weekly: 7, biweekly: 14 }[i.cadence] ?? 31) due += i.amount;
+  const next = [...expenses].sort((a, b) => a.next_due.localeCompare(b.next_due))[0];
   const hiddenItems = q.data.items.filter((i) => i.hidden);
 
   const row = (i: Item) => (
@@ -69,30 +72,29 @@ export default function RecurringPage() {
     </li>
   );
 
-  const section = (title: string, list: Item[], total?: number) => list.length > 0 && (
+  const section = (title: string, list: Item[]) => list.length > 0 && (
     <section className="card overflow-hidden">
-      <div className="card-head"><h2 className="section-title">{title}</h2>{total !== undefined && <span className="shrink-0 whitespace-nowrap text-[18px] font-semibold tabular-nums">{money(total, cur, { maximumFractionDigits: 0 })}<span className="muted text-xs font-normal"> /mo</span></span>}</div>
+      <div className="card-head"><h2 className="section-title">{title}</h2></div>
       <ul className="rows">{list.map(row)}</ul>
     </section>
   );
 
   return (
     <div className="page">
-      <div className="page-head"><h1 className="page-title">Recurring</h1></div>
-      <PlanTabs />
+      <PageHero label="Bills and subscriptions each month" value={<BigMoney value={monthlyOut} currency={cur} centsClass="hero-muted" />}
+        chips={[monthlyIn > 0 && `${Math.round((monthlyOut / monthlyIn) * 100)}% of regular income`]}
+        facts={[
+          { label: "Regular income", value: money(monthlyIn, cur, { maximumFractionDigits: 0 }) },
+          { label: "Due in 30 days", value: money(due, cur, { maximumFractionDigits: 0 }) },
+          ...(next ? [{ label: "Next bill", value: next.name, note: when(next.next_due) }] : []),
+        ]}
+        controls={<PlanTabs />} />
       <ErrorNote error={setHidden.error} />
-
-      <Stats items={[
-        { label: "Bills a month", value: money(monthlyOut, cur, { maximumFractionDigits: 0 }) },
-        { label: "Income a month", value: money(monthlyIn, cur, { maximumFractionDigits: 0 }) },
-        { label: "Due in 30 days", value: money(next30.reduce((s, i) => s + i.amount, 0), cur, { maximumFractionDigits: 0 }), note: `${next30.length} bill${next30.length === 1 ? "" : "s"}` },
-        { label: "Share of income", value: monthlyIn > 0 ? `${Math.round((monthlyOut / monthlyIn) * 100)}%` : "—" },
-      ]} />
 
       {!visible.length ? <Empty>No repeating charges found yet. They show up after three matching payments.</Empty> : (
         <>
-          {section("Bills and subscriptions", expenses.sort((a, b) => a.next_due.localeCompare(b.next_due)), monthlyOut)}
-          {section("Recurring income", income, monthlyIn)}
+          {section("Bills and subscriptions", expenses.sort((a, b) => a.next_due.localeCompare(b.next_due)))}
+          {section("Recurring income", income)}
           {ended.length > 0 && (
             <div className="text-center">
               <button className="text-[13px] font-medium text-accent hover:underline" onClick={() => setShowEnded(!showEnded)}>{showEnded ? "Hide" : "Show"} {ended.length} that look stopped</button>

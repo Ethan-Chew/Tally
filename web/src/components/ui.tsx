@@ -1,26 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cx, moneyParts } from "../lib";
-import { Icon, categoryIconName } from "./Icon";
-
-export function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: ReactNode; wide?: boolean }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
-  return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 pt-[8vh]" onMouseDown={onClose}>
-      <div className={cx("w-full rounded-2xl bg-page p-5", wide ? "max-w-2xl" : "max-w-md")} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="section-title">{title}</h2>
-          <button className="btn btn-ghost !px-2" onClick={onClose} aria-label="Close">✕</button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
+import { Icon, categoryIconName, specificIconName } from "./Icon";
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
   return (
@@ -59,7 +40,7 @@ export function Pills<T extends string>({ value, options, onChange }: { value: T
   return (
     <div className="inline-flex rounded-full bg-soft p-1">
       {options.map((o) => (
-        <button
+        <button type="button"
           key={o.value}
           onClick={() => onChange(o.value)}
           className={cx("whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition", value === o.value ? "bg-white text-accent" : "text-zinc-500 hover:text-zinc-900")}
@@ -118,12 +99,18 @@ export function BigMoney({ value, currency, className, centsClass = "text-zinc-4
   );
 }
 
-/** Category icon in a teal circle. `transfer` shows a swap icon. */
-export function CatBadge({ name, icon, transfer, size = "md" }: { name: string | null; icon?: string | null; transfer?: boolean; size?: "xs" | "sm" | "md" }) {
+/** A category's own colour as a soft fill with readable text, in light and dark. */
+export const catColors = (color: string) => ({
+  background: `color-mix(in srgb, ${color} 24%, var(--color-surface))`,
+  color: `color-mix(in srgb, ${color} 40%, var(--color-zinc-900))`,
+});
+
+/** Category icon in a circle: teal, or solid in the category's colour when given. `transfer` shows a swap icon. */
+export function CatBadge({ name, icon, color, transfer, size = "md" }: { name: string | null; icon?: string | null; color?: string | null; transfer?: boolean; size?: "xs" | "sm" | "md" }) {
   const box = { xs: "h-6 w-6", sm: "h-8 w-8", md: "h-9 w-9" }[size];
   return (
-    <span className={cx("flex shrink-0 items-center justify-center rounded-full bg-tint text-accent", box)} aria-hidden="true">
-      <Icon name={transfer ? "swap" : categoryIconName(icon, name)} className={size === "xs" ? "h-3.5 w-3.5" : "h-4 w-4"} />
+    <span className={cx("flex shrink-0 items-center justify-center rounded-full", !color && "bg-tint text-accent", box)} style={color ? { background: `color-mix(in srgb, ${color} 78%, #000)`, color: "#f5f4ef" } : undefined} aria-hidden="true">
+      <Icon name={transfer ? "swap" : color ? specificIconName(icon, name) : categoryIconName(icon, name)} className={size === "xs" ? "h-3.5 w-3.5" : "h-4 w-4"} />
     </span>
   );
 }
@@ -158,8 +145,8 @@ export function cleanAmount(raw: string, allowNegative = false): string {
 }
 
 /** A number box that cannot hold anything but an amount: typing or pasting letters, symbols or a third decimal does nothing, and the phone shows the numeric keypad. */
-export function MoneyInput({ value, onChange, onBlur, currency, allowNegative, large, invalid, autoFocus, label, id }: {
-  value: string; onChange: (v: string) => void; onBlur?: () => void; currency?: string; allowNegative?: boolean; large?: boolean; invalid?: boolean; autoFocus?: boolean; label?: string; id?: string;
+export function MoneyInput({ value, onChange, onBlur, currency, allowNegative, invalid, autoFocus, label, id }: {
+  value: string; onChange: (v: string) => void; onBlur?: () => void; currency?: string; allowNegative?: boolean; invalid?: boolean; autoFocus?: boolean; label?: string; id?: string;
 }) {
   const input = (
     <input
@@ -171,19 +158,15 @@ export function MoneyInput({ value, onChange, onBlur, currency, allowNegative, l
         else if (value === "-" || value === ".") onChange("");
         onBlur?.();
       }}
-      className={cx(
-        "w-full min-w-0 bg-transparent tabular-nums outline-none placeholder:text-zinc-300",
-        large ? "text-center text-[40px] font-semibold tracking-tight" : "text-[14px]",
-      )}
+      className="w-full min-w-0 bg-transparent text-[14px] tabular-nums outline-none placeholder:text-zinc-300"
     />
   );
   return (
     <div className={cx(
-      "flex items-center gap-2 rounded-xl border bg-white transition focus-within:ring-4",
-      large ? "justify-center px-4 py-3" : "h-10 px-3",
+      "flex h-10 items-center gap-2 rounded-xl border bg-white px-3 transition focus-within:ring-4",
       invalid ? "border-red-400 focus-within:border-red-500 focus-within:ring-red-500/10" : "border-zinc-200 focus-within:border-accent focus-within:ring-accent/10",
     )}>
-      {currency && <span className={cx("muted shrink-0 font-medium", large ? "text-lg" : "text-xs")}>{currency}</span>}
+      {currency && <span className="muted shrink-0 text-xs font-medium">{currency}</span>}
       {input}
     </div>
   );
@@ -201,8 +184,11 @@ export function Tile({ to, label, value, note, bad, children }: { to: string; la
   );
 }
 
-/** The look of every chart tooltip. */
-export const TIP = { borderRadius: 10, fontSize: 12, border: "1px solid var(--chart-line)", boxShadow: "none", background: "var(--color-white)", color: "var(--color-zinc-900)" };
+/** The look of every chart tooltip. Without `itemStyle`, bars and slices get black text, which dark mode hides. */
+export const TIP = {
+  contentStyle: { borderRadius: 10, fontSize: 12, border: "1px solid var(--chart-line)", boxShadow: "none", background: "var(--color-white)", color: "var(--color-zinc-900)" },
+  itemStyle: { color: "var(--color-zinc-900)" },
+};
 
 const tone = (name: string, pct: number) => `color-mix(in srgb, var(--color-${name}) ${pct}%, var(--color-surface))`;
 /** Chart colours by rank: the kit's order (as on Home), then softer versions of it for long lists. */
@@ -221,36 +207,4 @@ export function Row({ icon, title, sub, children }: { icon: string; title: React
       <div className="shrink-0 text-right text-[14px] font-semibold tabular-nums">{children}</div>
     </div>
   );
-}
-
-/** Headline numbers side by side, each its own card like the top row of Home. */
-export function Stats({ items }: { items: { label: string; value: ReactNode; note?: ReactNode; bad?: boolean }[] }) {
-  const cols = { 2: "", 3: "md:grid-cols-3 [&>:first-child]:max-md:col-span-2", 4: "lg:grid-cols-4" }[items.length] ?? "";
-  return (
-    <div className={cx("grid grid-cols-2 gap-4", cols)}>
-      {items.map((s) => (
-        <div key={s.label} className="card min-w-0 p-4 sm:p-6">
-          <div className="truncate text-[13px] text-zinc-500">{s.label}</div>
-          <div className={cx("mt-1 truncate text-[20px] font-semibold leading-tight tracking-tight tabular-nums sm:text-[26px]", s.bad && "text-red-600")}>{s.value}</div>
-          {s.note && <div className="muted mt-1 text-[13px]">{s.note}</div>}
-        </div>
-      ))}
-    </div>
-  );
-}
-
-/** Step through months. */
-export function MonthNav({ label, onPrev, onNext }: { label: string; onPrev: () => void; onNext: () => void }) {
-  return (
-    <div className="flex items-center rounded-full bg-soft">
-      <button className="icon-btn" onClick={onPrev} aria-label="Previous month"><Icon name="chevronLeft" /></button>
-      <div className="min-w-32 text-center text-[13px] font-medium">{label}</div>
-      <button className="icon-btn" onClick={onNext} aria-label="Next month"><Icon name="chevronRight" /></button>
-    </div>
-  );
-}
-
-/** Title of a page reached from Settings or Accounts, with the way back beside it. */
-export function BackTitle({ to, back, children }: { to: string; back: string; children: ReactNode }) {
-  return <div className="flex min-w-0 items-center gap-3"><Link to={to} className="icon-btn shrink-0" aria-label={back} title={back}><Icon name="chevronLeft" /></Link><h1 className="page-title min-w-0">{children}</h1></div>;
 }

@@ -10,6 +10,7 @@ const PATHS: Record<string, string> = {
   eye: "M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z",
   eyeOff: "M3 3l18 18M10.6 5.1A9.7 9.7 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6A17 17 0 0 0 2 12s3.6 7 10 7a9.7 9.7 0 0 0 4.4-1M9.9 9.9a3 3 0 0 0 4.2 4.2",
   plus: "M12 5v14M5 12h14",
+  close: "M6 6l12 12M18 6L6 18",
   trend: "M3 17l6-6 4 4 8-8M15 7h6v6",
   coin: "M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM14.5 9.5c-.5-.8-1.3-1.2-2.5-1.2-1.4 0-2.4.7-2.4 1.8 0 2.6 5 1.2 5 3.8 0 1.1-1 1.9-2.6 1.9-1.2 0-2.2-.5-2.7-1.4M12 6.5v1.8M12 15.7v1.8",
   car: "M5 16h14M6 16l1.5-6h9L18 16M7 19v-3M17 19v-3M8 13h.01M16 13h.01",
@@ -43,6 +44,11 @@ const PATHS: Record<string, string> = {
   chevronLeft: "M15 18l-6-6 6-6",
   chevronRight: "M9 18l6-6-6-6",
   chevronDown: "M6 9l6 6 6-6",
+  cup: "M5 9h11v6a4 4 0 0 1-4 4H9a4 4 0 0 1-4-4zM16 10h1.5a2.5 2.5 0 0 1 0 5H16M8 3v3M12 3v3",
+  film: "M4 4h16a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1zM8 4v16M16 4v16M3 9h5M3 15h5M16 9h5M16 15h5",
+  bag: "M6 8h12l1 12a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1zM9 11V7a3 3 0 0 1 6 0v4",
+  briefcase: "M4 8h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1zM9 8V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3M3 13h18",
+  dumbbell: "M6 6v12M3 9v6M18 6v12M21 9v6M6 12h12",
   repeat: "M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3",
 };
 
@@ -61,6 +67,19 @@ const LUCIDE: Record<string, string> = {
 };
 /** A few category names read better with a more fitting icon than whatever was stored. */
 const BY_NAME: [RegExp, string][] = [[/fly|flight|travel|airline/i, "plane"], [/insur/i, "shield"], [/gift|donat|charit/i, "heart"], [/subscri/i, "card"]];
+
+/** More specific drawings, for lists where categories have to be told apart at a glance. */
+const SPECIFIC: [RegExp, string][] = [
+  [/coffee|cafe|café|\btea\b/i, "cup"], [/grocer|supermarket/i, "cart"], [/\bgym|fitness|\bsport/i, "dumbbell"], [/utilit|electric|power|water/i, "bulb"],
+  [/subscri/i, "repeat"], [/shop|cloth/i, "bag"], [/salary|wage|payroll/i, "briefcase"], [/freelanc/i, "monitor"], [/dividend|interest/i, "coin"],
+];
+const MORE_LUCIDE: Record<string, string> = { home: "home", film: "film", "shopping-bag": "bag", "heart-pulse": "heart", briefcase: "briefcase", laptop: "monitor", coins: "coin", plane: "plane", dumbbell: "dumbbell", coffee: "cup" };
+export function specificIconName(lucide?: string | null, name?: string | null): string {
+  const byName = name ? SPECIFIC.find(([re]) => re.test(name))?.[1] : undefined;
+  if (byName) return byName;
+  const usual = categoryIconName(lucide, name);
+  return usual === "shapes" && lucide ? MORE_LUCIDE[lucide] ?? usual : usual;
+}
 
 export function categoryIconName(lucide?: string | null, name?: string | null): string {
   const byName = name ? BY_NAME.find(([re]) => re.test(name))?.[1] : undefined;

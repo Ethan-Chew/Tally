@@ -5,7 +5,7 @@ import { api, qs, type EntriesResponse } from "../api";
 import { useAccounts } from "../hooks";
 import { cx, fmtDate, money, TYPE_ICONS, TYPE_LABELS } from "../lib";
 import { Icon } from "./Icon";
-import { Modal } from "./ui";
+import { Sheet } from "./Sheet";
 
 const PAGES = [
   { to: "/", label: "Home", icon: "home" }, { to: "/accounts", label: "Accounts", icon: "accounts" }, { to: "/transactions", label: "Activity", icon: "transactions" },
@@ -45,9 +45,10 @@ export function QuickFind({ onClose, onTransfer }: { onClose: () => void; onTran
   const cur = Math.min(at, items.length - 1);
 
   return (
-    <Modal title="Go to" onClose={onClose}>
+    <Sheet title="Go to" onClose={onClose} top={<div className="hero-pills flex h-11 min-w-0 flex-1 items-center gap-2.5 !px-4">
+      <Icon name="search" className="h-[18px] w-[18px] shrink-0" />
       <input
-        className="input !h-10" type="search" autoFocus={window.matchMedia("(pointer: fine)").matches} placeholder="Find a page, account or transaction" aria-label="Find a page, account or transaction" value={q}
+        className="amount-input min-w-0 flex-1 bg-transparent text-[15px] outline-none" type="search" autoFocus={window.matchMedia("(pointer: fine)").matches} placeholder="Find a page or transaction" aria-label="Find a page, account or transaction" value={q}
         onChange={(e) => { setQ(e.target.value); setAt(0); }}
         onKeyDown={(e) => {
           if (e.key === "ArrowDown") { e.preventDefault(); setAt(Math.min(cur + 1, items.length - 1)); }
@@ -55,16 +56,17 @@ export function QuickFind({ onClose, onTransfer }: { onClose: () => void; onTran
           if (e.key === "Enter") { e.preventDefault(); items[cur]?.run(); }
         }}
       />
-      <ul className="mt-3 max-h-[60vh] overflow-y-auto">
+    </div>}>
+      <ul className="-m-2 sm:min-h-[420px]">
         {items.map((i, n) => (
           <li key={i.id}>
-            <button onClick={i.run} onMouseMove={() => n !== cur && setAt(n)} className={cx("flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-[14px]", n === cur && "bg-surface")}>
-              <Icon name={i.icon} className="h-[18px] w-[18px] shrink-0 text-accent" /><span className="truncate">{i.label}</span>
+            <button onClick={i.run} onMouseMove={() => n !== cur && setAt(n)} className={cx("flex w-full items-center gap-3 rounded-2xl px-3 py-2 text-left text-[14px]", n === cur && "bg-surface")}>
+              <span className="icon-circle"><Icon name={i.icon} /></span><span className="truncate">{i.label}</span>
               {i.hint && <span className="muted ml-auto shrink-0 text-xs tabular-nums">{i.hint}</span>}
             </button>
           </li>
         ))}
       </ul>
-    </Modal>
+    </Sheet>
   );
 }

@@ -14,6 +14,8 @@ export const isDark = (t: Theme = getTheme()) => t === "dark" || (t === "system"
 
 export function applyTheme(t: Theme = getTheme()) {
   document.documentElement.classList.toggle("dark", isDark(t));
+  // the phone's status bar continues the top of the header
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = isDark(t) ? "#161616" : "#e6e3da";
 }
 
 export function setTheme(t: Theme) {

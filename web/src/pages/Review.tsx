@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import { api, type Category, type Review as Data, type ReviewEntry, type ReviewItem } from "../api";
 import { Amount } from "../components/EntryList";
 import { Icon } from "../components/Icon";
+import { PageHero } from "../components/PageHero";
+import { ask } from "../components/Sheet";
 import { CatBadge, ErrorNote, PageSkeleton } from "../components/ui";
 import { useAction, useCategories, useReview } from "../hooks";
 import { cx, fmtDate } from "../lib";
@@ -15,7 +17,6 @@ export default function ReviewPage() {
   if (!data || !categories) return <PageSkeleton />;
   return (
     <div className="page mx-auto max-w-lg">
-      <div className="page-head"><h1 className="page-title">Review</h1></div>
       <Queue data={data} categories={categories} />
     </div>
   );
@@ -43,7 +44,9 @@ function Queue({ data, categories }: { data: Data; categories: Category[] }) {
     });
   };
   const keep = (i: ReviewItem) => answer.mutate({ run: () => settle(i.key, true), done: { text: i.type === "duplicate" ? `${i.entry.name}: kept both` : `${i.entry.name}: left as it is`, undo: () => settle(i.key, false) } });
-  const remove = (e: ReviewEntry) => confirm(`Delete "${e.name}" from ${fmtDate(e.date)}? This can't be undone.`) && answer.mutate({ run: () => api(`/api/entries/${e.id}`, { method: "DELETE" }), done: null });
+  const remove = async (e: ReviewEntry) => {
+    if (await ask({ title: `Delete “${e.name}”?`, text: `From ${fmtDate(e.date)}. This can't be undone.` })) answer.mutate({ run: () => api(`/api/entries/${e.id}`, { method: "DELETE" }), done: null });
+  };
 
   const suggested = item?.type === "category" ? categories.find((c) => c.id === item.suggested_id) : undefined;
   const accept = !item ? undefined : item.type === "duplicate" ? () => keep(item) : suggested ? () => choose(item, suggested) : undefined;
@@ -61,9 +64,10 @@ function Queue({ data, categories }: { data: Data; categories: Category[] }) {
 
   return (
     <>
+      <PageHero back={{ to: "/transactions", label: "Back to activity" }} label="Left to review" value={String(total)}
+        facts={[{ label: "No category", value: String(data.uncategorized) }, { label: "Possible duplicates", value: String(data.duplicates) }]} />
       {item ? (
         <>
-          <p className="muted text-[13px]">{total} to go</p>
           <SwipeCard key={item.key} onRight={accept} onLeft={skip} disabled={busy} right={item.type === "duplicate" ? "Keep both" : suggested?.name}>
             {item.type === "duplicate" ? (
               <>

@@ -1,8 +1,8 @@
 import { api, type Entry } from "../api";
-import { useAction } from "../hooks";
+import { useAction, useCategoryColors } from "../hooks";
 import { cx, fmtDate, money } from "../lib";
 import { Icon } from "./Icon";
-import { CatBadge, Dot } from "./ui";
+import { CatBadge, catColors, Dot } from "./ui";
 
 /** Positive amount = outflow (shown with a minus); negative amount = inflow (shown with a plus, green). */
 export function Amount({ amount, currency, className, neutral }: { amount: number; currency: string; className?: string; neutral?: boolean }) {
@@ -21,16 +21,23 @@ function title(e: Entry) {
   return e.name;
 }
 
-function Badge({ e }: { e: Entry }) {
+function Badge({ e, color }: { e: Entry; color?: string }) {
   if (e.entryable_type === "Account::Valuation") return <span className="icon-circle"><Icon name="edit" /></span>;
   if (e.entryable_type === "Account::Trade") return <span className="icon-circle"><Icon name="trend" /></span>;
-  return <CatBadge name={e.category_name} icon={e.category_icon} transfer={!!e.transfer_id} />;
+  if (!e.transfer_id && !e.category_name) return <span className="icon-circle border border-dashed border-zinc-400 !bg-transparent !text-zinc-500"><Icon name="categories" /></span>;
+  return <CatBadge name={e.category_name} icon={e.category_icon} color={e.transfer_id ? null : color} transfer={!!e.transfer_id} />;
 }
 
-/** Category, merchant and account, like the lists on Home. */
+/** What kind of entry it is: the category in its own colour, anything else neutral. */
+function Kind({ e, color }: { e: Entry; color?: string }) {
+  const other = e.entryable_type === "Account::Valuation" ? "Balance update" : e.entryable_type === "Account::Trade" ? "Trade" : e.transfer_id ? "Transfer" : null;
+  if (!other && !e.category_name) return <span className="pill border border-dashed border-zinc-400 text-zinc-600">Uncategorized</span>;
+  return <span className={cx("pill max-w-full truncate", (other || !color) && "bg-soft text-zinc-600")} style={!other && color ? catColors(color) : undefined}>{other ?? e.category_name}</span>;
+}
+
+/** Merchant and account, after the category. */
 function detail(e: Entry, showAccount: boolean) {
-  const what = e.entryable_type === "Account::Valuation" ? "Balance update" : e.entryable_type === "Account::Trade" ? "Trade" : e.transfer_id ? "Transfer" : e.category_name ?? "Uncategorized";
-  return [what, e.merchant_name !== e.name && e.merchant_name, showAccount && e.account_name].filter(Boolean).join(" · ");
+  return [e.merchant_name !== e.name && e.merchant_name, showAccount && e.account_name].filter(Boolean).join(" · ");
 }
 
 export function EntryList({
@@ -38,6 +45,8 @@ export function EntryList({
 }: {
   entries: Entry[]; showAccount?: boolean; selected?: Set<string>; onSelect?: (id: string, on: boolean) => void; onEdit: (e: Entry) => void;
 }) {
+  const colors = useCategoryColors();
+  const colorOf = (e: Entry) => (e.category_id ? colors.get(e.category_id) ?? e.category_color ?? undefined : undefined);
   const confirm_ = useAction((id: string) => api(`/api/transfers/${id}/confirm`, { method: "POST" }));
   const unlink = useAction((id: string) => api(`/api/transfers/${id}/unlink`, { method: "POST" }));
 
@@ -75,11 +84,12 @@ export function EntryList({
                         <input type="checkbox" aria-label={`Select ${e.name}`} checked={selected?.has(e.id) ?? false} onChange={(ev) => onSelect(e.id, ev.target.checked)} />
                       </span>
                     )}
-                    <Badge e={e} />
+                    <Badge e={e} color={colorOf(e)} />
                     <div className="min-w-0 flex-1">
                       <div className="line-clamp-2 break-words text-[14px] font-medium sm:truncate">{title(e)}</div>
                       <div className="muted mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-                        <span className="truncate">{detail(e, showAccount)}</span>
+                        <Kind e={e} color={colorOf(e)} />
+                        {detail(e, showAccount) && <span className="truncate">{detail(e, showAccount)}</span>}
                         {e.excluded && <span className="pill bg-soft text-zinc-600">Excluded</span>}
                         {e.tags.map((t) => <span key={t.id} className="pill inline-flex items-center gap-1.5 bg-soft text-zinc-600"><Dot color={t.color} />{t.name}</span>)}
                         {e.transfer_id && e.transfer_status === "pending" && (

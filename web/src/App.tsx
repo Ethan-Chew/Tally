@@ -4,6 +4,7 @@ import { ApiError } from "./api";
 import { useHiddenRecurringMove } from "./hiddenRecurring";
 import { useMe } from "./hooks";
 import { TransactionModal, TransferModal } from "./components/EntryForms";
+import { Asker } from "./components/Sheet";
 import { HeroSlot } from "./components/Hero";
 import { Icon } from "./components/Icon";
 import { QuickFind } from "./components/QuickFind";
@@ -42,6 +43,8 @@ const NAV = [
   { to: "/accounts", label: "Accounts", icon: "accounts", also: [] },
 ];
 const TABS = NAV.slice(0, 4); // phones: two either side of the add button; the rest is in the menu
+/** Pages whose header holds a chart keep its height while they load. */
+const TALL = ["/", "/budgets"];
 const isOn = (n: (typeof NAV)[number], path: string) => (n.to === "/" ? path === "/" : [n.to, ...n.also].some((p) => path === p || path.startsWith(`${p}/`)));
 
 const warm = (to: string) => loaders[to as keyof typeof loaders]?.();
@@ -59,7 +62,7 @@ export default function App() {
   const [slot, setSlot] = useState<HTMLElement | null>(null);
   const [open, setOpen] = useState<"find" | "add" | "transfer" | null>(null);
   const [scrolled, setScrolled] = useState(false);
-  const home = loc.pathname === "/";
+  const tall = TALL.includes(loc.pathname) || loc.pathname.startsWith("/accounts/");
 
   useHiddenRecurringMove();
 
@@ -91,8 +94,8 @@ export default function App() {
 
   return (
     <HeroSlot.Provider value={slot}>
-      <header className={cx("sticky top-0 z-30", (!home || scrolled) && "hero")}>
-        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 text-white sm:px-6 md:px-10" style={{ color: "#fff" }}>
+      <header className={cx("sticky top-0 z-30", scrolled && "hero")}>
+        <div className="mx-auto flex h-16 w-full max-w-6xl items-center gap-3 px-4 sm:px-6 md:px-10" style={{ color: "var(--hero-ink)" }}>
           <button onClick={() => setOpen("find")} className="hero-icon md:hidden" aria-label="Menu and search"><Icon name="grid" /></button>
           <Link to="/" className="flex items-center gap-2.5 max-md:mx-auto">
             <img src="/favicon.svg" alt="" className="h-7 w-7" /><span className="text-[15px] font-semibold tracking-tight md:hidden lg:inline">Tally</span>
@@ -110,10 +113,10 @@ export default function App() {
           </div>
         </div>
       </header>
-      <div className={cx(home && "hero -mt-16 min-h-[440px] pb-12 pt-16")}><div ref={setSlot} className="mx-auto w-full max-w-6xl px-4 sm:px-6 md:px-10" /></div>
+      <div className={cx("hero -mt-16 pb-12 pt-16", tall ? "min-h-[440px]" : ["/forecast", "/calendar", "/recurring", "/cashflow", "/reports", "/reports/income"].includes(loc.pathname) ? "min-h-[300px]" : "min-h-[200px]")}><div ref={setSlot} className="mx-auto w-full max-w-6xl px-4 sm:px-6 md:px-10" /></div>
 
-      <main className={cx("relative min-w-0 bg-page", home && "-mt-6 rounded-t-3xl")}>
-        <div className={cx("mx-auto w-full max-w-6xl px-4 pb-32 pt-6 sm:px-6 md:px-10 md:pb-16", home ? "md:pt-8" : "md:pt-10")}>
+      <main className="relative -mt-6 min-w-0 rounded-t-3xl bg-page">
+        <div className="mx-auto w-full max-w-6xl px-4 pb-32 pt-6 sm:px-6 md:px-10 md:pb-16 md:pt-8">
           <Suspense fallback={<PageSkeleton />}>
             <Routes>
               {(Object.keys(pages) as (keyof typeof loaders)[]).map((path) => {
@@ -144,6 +147,7 @@ export default function App() {
       {open === "find" && <QuickFind onClose={() => setOpen(null)} onTransfer={() => setOpen("transfer")} />}
       {open === "add" && <TransactionModal onClose={() => setOpen(null)} />}
       {open === "transfer" && <TransferModal onClose={() => setOpen(null)} />}
+      <Asker />
     </HeroSlot.Provider>
   );
 }

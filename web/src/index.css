@@ -3,26 +3,35 @@
 /* `dark:` utilities follow the .dark class that theme.ts sets. */
 @custom-variant dark (&:where(.dark, .dark *));
 
-/* The Ethan Chew kit: warm neutrals, one teal, Inter. "white" is the page stock (never pure white); cards are `surface`. */
+/* The Ethan Chew kit: warm neutrals, one teal, Inter. "white" is the page stock, a warm stone (never pure white); cards are `surface`. */
 @theme {
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-accent: #0e7472;   /* teal dark enough for text and for buttons with white labels */
+  --color-accent: #0b6664;   /* teal dark enough for text and for buttons with white labels */
   --color-brand: #12918f;    /* the kit's teal: charts and marks */
   --color-apricot: #f7a072;
   --color-orchid: #cc76a1;
-  --color-tint: #d9ecea;
-  --color-tint-strong: #c5e0dd;
-  --color-soft: #e1e1dd;
-  --color-page: #f7f7f5;
-  --color-surface: #ededea;
-  --color-white: #f7f7f5;
-  --color-zinc-50: #e7e7e3; --color-zinc-100: #dededa; --color-zinc-200: #d3d3ce; --color-zinc-300: #b9b9b3; --color-zinc-400: #8a8a85;
-  --color-zinc-500: #62625e; --color-zinc-600: #50504c; --color-zinc-700: #3b3b38; --color-zinc-800: #292927; --color-zinc-900: #181818; --color-zinc-950: #111111;
-  --color-gray-50: #e7e7e3; --color-gray-100: #dededa; --color-gray-200: #d3d3ce; --color-gray-300: #b9b9b3; --color-gray-600: #50504c; --color-gray-800: #2e2e2e; --color-gray-900: #181818;
+  --color-tint: #cfe3df;
+  --color-tint-strong: #bdd8d3;
+  --color-soft: #d9d7cf;
+  --color-page: #efede7;
+  --color-surface: #e5e3dc;
+  --color-white: #efede7;
+  --color-emerald-700: #046245; --color-red-600: #b91c1c; --color-red-700: #991b1b; --color-red-50: #eed7d0; --color-red-100: #e6c6bd; /* deep enough to read on the stone cards */
+  --color-zinc-50: #dedcd4; --color-zinc-100: #d5d3ca; --color-zinc-200: #c9c7be; --color-zinc-300: #b0aea5; --color-zinc-400: #7f7e77;
+  --color-zinc-500: #595954; --color-zinc-600: #50504c; --color-zinc-700: #3b3b38; --color-zinc-800: #292927; --color-zinc-900: #181818; --color-zinc-950: #111111;
+  --color-gray-50: #dedcd4; --color-gray-100: #d5d3ca; --color-gray-200: #c9c7be; --color-gray-300: #b0aea5; --color-gray-600: #50504c; --color-gray-800: #2e2e2e; --color-gray-900: #181818;
 }
 
 html { color-scheme: light; }
-:root { --chart-axis: #6e6e6a; --chart-grid: #dededa; --chart-line: #d3d3ce; }
+:root {
+  --chart-axis: #62625d; --chart-grid: #d5d3ca; --chart-line: #c9c7be;
+  /* the gradient header in light: pale stone into soft teal, with dark ink */
+  --hero-bg: radial-gradient(ellipse 60% 110% at 100% 0, #f0b893 0, transparent 70%), linear-gradient(105deg, #e6e3da 8%, #a9d3ce 88%);
+  --hero-ink: #181818; --hero-muted: #3a4a48; --hero-line: #0b6664;
+  --hero-fill: #1818180f; --hero-fill-on: #efede7b3; --hero-border: #18181859; --hero-border-icon: #18181840; --hero-pill: #2c3a38; --hero-border-on: #18181833;
+  --hero-main: #0b6664; --hero-main-ink: #efede7; --hero-main-hover: #095452;
+  --hero-mix-1: #0b6664; --hero-mix-2: #ad4f1e; --hero-mix-3: #a5487a; --hero-mix-4: #18181899; --hero-mix-5: #18181866; --hero-mix-6: #1818183d;
+}
 
 /* Dark theme: the neutral scale is inverted and the tints/status colours re-balanced, so every utility class flips at once. */
 .dark {
@@ -51,8 +60,15 @@ html { color-scheme: light; }
   --color-red-50: #2d171d;     --color-red-100: #3a1d25; --color-red-700: #fca5a5;     --color-red-500: #f87171; --color-red-600: #f87171;
   --color-amber-50: #2c2210;   --color-amber-600: #fbbf24;   --color-amber-700: #fcd34d;
   --chart-axis: #949490; --chart-grid: #2e2e2e; --chart-line: #3a3a39;
+  --hero-bg: radial-gradient(ellipse 60% 110% at 100% 0, #a8623f 0, transparent 70%), linear-gradient(105deg, #161616 8%, #0e5f5d 88%);
+  --hero-ink: #fff; --hero-muted: #d3e2e0; --hero-line: #2dc8c5;
+  --hero-fill: #ffffff17; --hero-fill-on: #ffffff1f; --hero-border: #ffffff55; --hero-border-icon: #ffffff40; --hero-pill: #e3eeec; --hero-border-on: #ffffff66;
+  --hero-main: #fff; --hero-main-ink: #181818; --hero-main-hover: #e6efee;
+  --hero-mix-1: #2dc8c5; --hero-mix-2: #f7a072; --hero-mix-3: #e39ac1; --hero-mix-4: #ffffffb3; --hero-mix-5: #ffffff73; --hero-mix-6: #ffffff40;
 }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent); }
+/* the browser draws an empty checkbox in pure white */
+html:not(.dark) input[type="checkbox"]:not(:checked) { appearance: none; width: 13px; height: 13px; border: 1px solid var(--color-zinc-400); border-radius: 3px; background: var(--color-page); }
 body {
   @apply bg-page text-zinc-900 antialiased;
   font-size: 14px; /* un-sized text is 14px (was 16px); text-xs = 12px, titles/stat below */
@@ -70,12 +86,10 @@ body {
   .rows { @apply divide-y divide-zinc-100 px-5 py-2 sm:px-6 sm:py-3; }
   .card-head + .rows { @apply pt-0 sm:pt-0; }
 
-  /* page: title row, then cards 16px apart */
+  /* page: cards 16px apart, under the gradient header */
   .page { @apply flex flex-col gap-4; }
-  .page-head { @apply mb-2 flex min-h-9 flex-wrap items-center justify-between gap-3; }
 
   /* type: titles are clearly separated from body text by size, weight, colour and spacing */
-  .page-title { @apply text-[28px] font-semibold leading-tight tracking-tight text-zinc-900; }
   .page-sub { @apply mt-2 text-sm text-zinc-500; }
   .section-title { @apply text-[18px] font-semibold leading-snug tracking-tight text-zinc-900; }
   .card-sub { @apply mt-1 text-[13px] text-zinc-500; }
@@ -95,6 +109,8 @@ body {
   .icon-circle > svg { width: 1rem; height: 1rem; }
   .chip { @apply inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-xs font-medium text-accent; }
   .input { @apply h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] outline-none transition placeholder:text-zinc-400 focus:border-accent focus:ring-4 focus:ring-accent/10; }
+  /* a field inside a line of a card: no box until it is pointed at */
+  .line-input { @apply h-9 rounded-lg bg-transparent px-1.5 text-[13px] font-medium outline-none transition hover:bg-soft focus-visible:ring-2 focus-visible:ring-accent; }
   input[type="file"].input { @apply py-2; }
   textarea.input { @apply h-auto py-2; }
   .label { @apply mb-1.5 block text-xs font-medium text-zinc-600; }
@@ -106,20 +122,31 @@ body {
 }
 
 @layer components {
-  /* the gradient header: the one loud thing on a page, the same in light and dark */
-  .hero { color: #fff; background: radial-gradient(ellipse 60% 110% at 100% 0, #a8623f 0, transparent 70%), linear-gradient(105deg, #161616 8%, #0e5f5d 88%); }
-  .hero-muted { color: #d3e2e0; }
-  .hero-btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition; border-color: #ffffff55; color: #fff; }
-  .hero-btn:hover { background: #ffffff1f; }
-  .hero-btn-main { border-color: transparent; background: #fff; color: #181818; }
-  .hero-btn-main:hover { background: #e6efee; }
-  .hero-icon { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition; border-color: #ffffff40; color: #fff; }
-  .hero-icon:hover { background: #ffffff1f; }
-  .hero-pills { @apply inline-flex rounded-full p-1; background: #ffffff17; }
-  .hero-pill { @apply whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition; color: #e3eeec; }
-  .hero-pill:hover { color: #fff; }
-  .hero-pill-on { background: #ffffff1f; color: #fff; box-shadow: inset 0 0 0 1px #ffffff66; }
-  .hero a:focus-visible, .hero button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  /* the gradient header: the one loud thing on a page, coloured by the --hero-* variables above */
+  .hero { color: var(--hero-ink); background: var(--hero-bg); }
+  .hero-muted { color: var(--hero-muted); }
+  .hero-btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition; border-color: var(--hero-border); color: var(--hero-ink); }
+  .hero-btn:hover { background-color: var(--hero-fill-on); }
+  .hero-btn-main { border-color: transparent; background: var(--hero-main); color: var(--hero-main-ink); }
+  .hero-btn-main:hover { background: var(--hero-main-hover); }
+  .hero-icon { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition; border-color: var(--hero-border-icon); color: var(--hero-ink); }
+  .hero-icon:hover { background: var(--hero-fill-on); }
+  .hero-chip { @apply inline-block rounded-full px-2.5 py-1 text-xs font-medium tabular-nums; background: var(--hero-fill-on); }
+  .hero-select { @apply appearance-none pr-9; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1rem; }
+  html:not(.dark) .hero-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23181818' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+  .hero-link { @apply underline underline-offset-4; text-decoration-color: color-mix(in srgb, var(--hero-ink) 45%, transparent); }
+  .hero-link:hover { text-decoration-color: var(--hero-ink); }
+  .amount-input::placeholder { color: var(--hero-ink); opacity: 0.35; }
+  /* an amount that can be changed in place: reads as text, underlined like the other things to click */
+  .hero-input { @apply block bg-transparent p-0 tabular-nums underline underline-offset-4 outline-none; color: var(--hero-ink); text-decoration-style: dashed; text-decoration-color: color-mix(in srgb, var(--hero-ink) 50%, transparent); }
+  .hero-input:hover { text-decoration-color: var(--hero-ink); }
+  .hero-input:focus { text-decoration: none; box-shadow: 0 2px 0 var(--hero-ink); }
+  .hero-select option { background: var(--color-page); color: var(--color-zinc-900); }
+  .hero-pills { @apply inline-flex rounded-full p-1; background: var(--hero-fill); }
+  .hero-pill { @apply whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition; color: var(--hero-pill); }
+  .hero-pill:hover { color: var(--hero-ink); }
+  .hero-pill-on { background: var(--hero-fill-on); color: var(--hero-ink); box-shadow: inset 0 0 0 1px var(--hero-border-on); }
+  .hero a:focus-visible, .hero button:focus-visible, .hero select:focus-visible { outline: 2px solid var(--hero-ink); outline-offset: 2px; }
 }
 
 @keyframes shimmer { 0% { opacity: 1 } 50% { opacity: .45 } 100% { opacity: 1 } }

@@ -74,7 +74,7 @@ export default function Dashboard() {
             <div>
               <h1 className="hero-muted text-[13px]">Net worth</h1>
               <div className="mt-1 text-[40px] font-semibold leading-tight tracking-tight sm:text-[52px]"><BigMoney value={d.net_worth.current} currency={cur} centsClass="hero-muted" /></div>
-              <span className="mt-2 inline-block rounded-full px-2.5 py-1 text-xs font-medium tabular-nums" style={{ background: "#ffffff1f" }}>
+              <span className="mt-2 inline-block rounded-full px-2.5 py-1 text-xs font-medium tabular-nums" style={{ background: "var(--hero-fill-on)" }}>
                 {up ? "+" : "−"}{money(Math.abs(d.net_worth.change), cur)}{Number.isFinite(pct) && pct !== 0 ? ` · ${Math.abs(pct).toFixed(1)}%` : ""}
               </span>
             </div>
@@ -95,10 +95,10 @@ export default function Dashboard() {
             {d.series.length > 1 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={d.series} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
-                  <XAxis dataKey="date" tickFormatter={(v) => fmtDate(v, { day: "numeric", month: "short" })} tick={{ fontSize: 11, fill: "#d3e2e0" }} minTickGap={48} axisLine={false} tickLine={false} />
+                  <XAxis dataKey="date" tickFormatter={(v) => fmtDate(v, { day: "numeric", month: "short" })} tick={{ fontSize: 11, fill: "var(--hero-muted)" }} minTickGap={48} axisLine={false} tickLine={false} />
                   <YAxis hide domain={["dataMin", "dataMax"]} />
-                  <Tooltip formatter={(v) => money(Number(v), cur)} labelFormatter={(l) => fmtDate(String(l))} contentStyle={TIP} />
-                  <Area isAnimationActive={false} type="monotone" dataKey="net_worth" name="Net worth" stroke="#2dc8c5" strokeWidth={2} fill="#2dc8c5" fillOpacity={0.13} />
+                  <Tooltip formatter={(v) => money(Number(v), cur)} labelFormatter={(l) => fmtDate(String(l))} {...TIP} />
+                  <Area isAnimationActive={false} type="monotone" dataKey="net_worth" name="Net worth" stroke="var(--hero-line)" strokeWidth={2} fill="var(--hero-line)" fillOpacity={0.13} />
                 </AreaChart>
               </ResponsiveContainer>
             ) : <p className="hero-muted pt-12 text-center text-sm">Not enough history yet.</p>}
@@ -144,7 +144,7 @@ export default function Dashboard() {
                     <Pie isAnimationActive={false} data={slices} dataKey="amount" nameKey="name" innerRadius={48} outerRadius={70} paddingAngle={2} stroke="none">
                       {slices.map((c, i) => <Cell key={c.id} fill={slice(i)} />)}
                     </Pie>
-                    <Tooltip formatter={(v) => money(Number(v), cur)} contentStyle={TIP} />
+                    <Tooltip formatter={(v) => money(Number(v), cur)} {...TIP} />
                   </PieChart>
                 </ResponsiveContainer>
               </div>
