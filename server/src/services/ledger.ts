@@ -6,6 +6,7 @@ import { loadFx } from "./fx.js";
 /** One transaction as budgets and reports see it: amount in the home currency, positive = money out. */
 export interface LedgerRow {
   transaction_id: string;
+  account_id: string;
   date: string;
   name: string;
   amount: number;
@@ -20,7 +21,7 @@ export interface LedgerRow {
  */
 export async function loadLedger(familyId: string, currency: string, range: { from?: string; to?: string; activeAccountsOnly?: boolean }): Promise<LedgerRow[]> {
   const rows = await db
-    .select({ transaction_id: t.id, date: e.date, name: e.name, amount: e.amount, currency: e.currency, category_id: t.category_id, merchant_id: t.merchant_id, merchant: m.name })
+    .select({ transaction_id: t.id, account_id: e.account_id, date: e.date, name: e.name, amount: e.amount, currency: e.currency, category_id: t.category_id, merchant_id: t.merchant_id, merchant: m.name })
     .from(e)
     .innerJoin(a, eq(a.id, e.account_id))
     .innerJoin(t, eq(t.id, e.entryable_id))

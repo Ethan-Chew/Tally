@@ -2,21 +2,17 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { Icon } from "../components/Icon";
-import { Empty, PageSkeleton } from "../components/ui";
+import { Empty, ErrorNote, PageSkeleton } from "../components/ui";
+import { useAction } from "../hooks";
 import { cx, fmtDate, money, todayStr } from "../lib";
 
 interface Item {
   key: string; name: string; direction: "expense" | "income"; cadence: string; amount: number; monthly: number; count: number;
-  first_date: string; last_date: string; next_due: string; active: boolean; history: { date: string; amount: number }[];
+  first_date: string; last_date: string; next_due: string; active: boolean; hidden: boolean; history: { date: string; amount: number }[];
 }
 interface Resp { currency: string; monthly_expenses: number; monthly_income: number; items: Item[] }
 
 const CADENCE: Record<string, string> = { weekly: "Weekly", biweekly: "Every 2 weeks", monthly: "Monthly", quarterly: "Quarterly", yearly: "Yearly" };
-const HIDDEN_KEY = "recurring:hidden";
-
-// "not recurring" is a view preference, so it lives in this browser rather than in the database
-const readHidden = (): string[] => { try { return JSON.parse(localStorage.getItem(HIDDEN_KEY) ?? "[]"); } catch { return []; } };
-const writeHidden = (keys: string[]) => { try { localStorage.setItem(HIDDEN_KEY, JSON.stringify(keys)); } catch { /* private mode */ } };
 
 const daysUntil = (date: string) => Math.round((Date.parse(date + "T00:00:00Z") - Date.parse(todayStr() + "T00:00:00Z")) / 86400000);
 const when = (date: string) => {
@@ -26,19 +22,15 @@ const when = (date: string) => {
 
 export default function RecurringPage() {
   const q = useQuery({ queryKey: ["recurring"], queryFn: () => api<Resp>("/api/recurring"), staleTime: 60_000 });
-  const [hidden, setHidden] = useState(readHidden);
+  const setHidden = useAction((v: { key: string; hidden: boolean }) => api("/api/recurring/hidden", { method: "PUT", body: { keys: [v.key], hidden: v.hidden } }));
   const [open, setOpen] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const [showEnded, setShowEnded] = useState(false);
   if (!q.data) return <PageSkeleton />;
   const cur = q.data.currency;
 
-  const hide = (key: string, on: boolean) => {
-    const next = on ? [...hidden, key] : hidden.filter((k) => k !== key);
-    setHidden(next);
-    writeHidden(next);
-  };
-  const visible = q.data.items.filter((i) => !hidden.includes(i.key));
+  const hide = (key: string, hidden: boolean) => setHidden.mutate({ key, hidden });
+  const visible = q.data.items.filter((i) => !i.hidden);
   const active = visible.filter((i) => i.active);
   const ended = visible.filter((i) => !i.active);
   const expenses = active.filter((i) => i.direction === "expense");
@@ -46,7 +38,7 @@ export default function RecurringPage() {
   const monthlyOut = expenses.reduce((s, i) => s + i.monthly, 0);
   const monthlyIn = income.reduce((s, i) => s + i.monthly, 0);
   const next30 = expenses.filter((i) => daysUntil(i.next_due) <= 30);
-  const hiddenItems = q.data.items.filter((i) => hidden.includes(i.key));
+  const hiddenItems = q.data.items.filter((i) => i.hidden);
 
   const row = (i: Item) => (
     <li key={i.key}>
@@ -86,6 +78,7 @@ export default function RecurringPage() {
   return (
     <div className="space-y-8 sm:space-y-10">
       <div><h1 className="page-title">Recurring</h1></div>
+      <ErrorNote error={setHidden.error} />
 
       <section className="card grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-zinc-100">
         {[

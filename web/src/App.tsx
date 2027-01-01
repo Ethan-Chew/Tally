@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { ApiError } from "./api";
+import { useHiddenRecurringMove } from "./hiddenRecurring";
 import { useMe } from "./hooks";
 import { Icon } from "./components/Icon";
 import { PageSkeleton } from "./components/ui";
@@ -20,6 +21,7 @@ const loaders = {
   "/reports": () => import("./pages/Reports"),
   "/reports/income": () => import("./pages/Reports"),
   "/recurring": () => import("./pages/Recurring"),
+  "/forecast": () => import("./pages/Forecast"),
   "/settings": () => import("./pages/Settings"),
   "/settings/import": () => import("./pages/Import"),
   "/settings/categories": () => import("./pages/Manage"),
@@ -33,6 +35,7 @@ const NAV = [
   { to: "/calendar", label: "Calendar", icon: "calendar" },
   { to: "/budgets", label: "Budgets", icon: "budgets" },
   { to: "/reports", label: "Reports", icon: "trend", desktopOnly: true },
+  { to: "/forecast", label: "Forecast", icon: "coin", desktopOnly: true }, // phones reach it from Home
   { to: "/recurring", label: "Recurring", icon: "repeat", desktopOnly: true }, // phones reach it from the Calendar page: the tab bar is full
   { to: "/settings", label: "Settings", icon: "settings" },
 ] as { to: string; label: string; full?: string; icon: string; end?: boolean; desktopOnly?: boolean }[];
@@ -47,6 +50,8 @@ export default function App() {
   const toggleHidden = () => { setHidden(!isHidden()); bump((n) => n + 1); };
   const dark = isDark();
   const toggleTheme = () => { setTheme(isDark() ? "light" : "dark"); bump((n) => n + 1); };
+
+  useHiddenRecurringMove();
 
   // once the first page is up, fetch the other pages' code in the background
   useEffect(() => {

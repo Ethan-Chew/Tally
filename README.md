@@ -61,7 +61,8 @@ There is **no login**: the app acts as the first user/family in your database, s
 | **Transfers** | Create transfers between accounts (Transfer button on Home, Accounts, Transactions and each account; it can start from the account you are on, and handles two currencies); confirm or reject the auto-detected "pending" transfers already in your data. Transfers are excluded from spending/income. |
 | **Budgets** | One card for the month: a ring of spent vs. budget, how much is left to budget (and per day), and income earned vs. expected. Below it, spending by category with a progress line each; click a category to see its transactions for the month without leaving the page. Budgets are edited in place (click an amount). Categories are grouped as **Fixed**, **Flexible** and **Non-monthly** automatically, based on the recurring bills found in your history. Also a spending-pace chart against an even-spend line, unused categories folded away, and a 12-month history. A new month starts as a copy of the previous one. |
 | **Calendar** | A month grid showing how much you spent each day, with category dots for *what* it went on and a heat tint for bigger days. Click a day for its category breakdown and every transaction. Monthly total, daily average, biggest day, no-spend days. Upcoming recurring bills are marked on their due dates. |
-| **Recurring** | Finds repeating bills, subscriptions and income (weekly to yearly) from your transaction history: monthly totals, what is due in the next 30 days, per-item history, and a "not recurring" button (remembered in the browser). Nothing is stored; it is recomputed from your transactions. |
+| **Recurring** | Finds repeating bills, subscriptions and income (weekly to yearly) from your transaction history: monthly totals, what is due in the next 30 days, per-item history, and a "not recurring" button. Only those choices are stored; the rest is recomputed from your transactions. |
+| **Forecast** | **Safe to spend** (also on Home): the lowest your money gets before your next payday, with known bills paid and a buffer of your choice kept aside. Below it, a 30/60/90-day projection with the bills, income, regular transfers and future-dated transactions behind it. Starts from cash accounts less what is owed on cards (untick any account) and takes off your usual everyday spending. Overdue bills are flagged and still counted. |
 | **Reports** | Three tabs. **Cash Flow:** income vs. spending as a Sankey diagram (income sources, the spending groups or categories they fed, and what was saved), with savings rate and a comparison with the previous period; a list view on phones. **Spending** and **Income:** by category, merchant or tag, as a donut with a legend or as a month-by-month stacked chart, a transaction list that follows the slice you click, a summary card and *Download CSV*. |
 | **Suggestions** | The transaction form offers the category used for the same description before, CSV import can fill uncategorized rows the same way, and Transactions has a *Needs review* shortcut. |
 | **Import** | Upload (or paste) a bank CSV, match columns, preview, import. See below. |
@@ -109,8 +110,8 @@ server/src/
   db/           client.ts (connection), schema.ts (the tables, as Drizzle definitions)
   routes/       one file per area of the API (accounts, entries, budgets, ...): request in, response out
   services/     what routes share: balances (recompute), ledger (the transactions that count), fx (currency conversion),
-                recurring, suggest, accounts, entries, categories
-  lib/          no database: csv parsing, recurring-bill detection, dates, validation helpers
+                recurring, forecast, rates, settings, suggest, accounts, entries, categories
+  lib/          no database: csv parsing, recurring-bill detection, forecast, dates, validation helpers
 web/src/        App.tsx, pages/*, components/*, ranges.ts (date ranges)
 tests/          csv.test.ts, recurring.test.ts (unit tests: `npm test`),
                 api.itest.mjs, import.itest.mjs (API integration tests; run against a COPY of your DB)

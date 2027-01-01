@@ -1,5 +1,5 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { api, qs, type AccountsResponse, type Category, type EntriesResponse, type Me, type Named, type Rates } from "./api";
+import { api, qs, type AccountsResponse, type Category, type EntriesResponse, type Forecast, type Me, type Named, type Rates } from "./api";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<{ user: Me }>("/api/me").then((r) => r.user), retry: false, staleTime: 60_000 });
 export const useAccounts = () => useQuery({ queryKey: ["accounts"], queryFn: () => api<AccountsResponse>("/api/accounts") });
@@ -7,6 +7,7 @@ export const useCategories = () => useQuery({ queryKey: ["categories"], queryFn:
 export const useMerchants = () => useQuery({ queryKey: ["merchants"], queryFn: () => api<Named[]>("/api/merchants") });
 export const useTags = () => useQuery({ queryKey: ["tags"], queryFn: () => api<Named[]>("/api/tags") });
 
+export const useForecast = () => useQuery({ queryKey: ["forecast"], queryFn: () => api<Forecast>("/api/forecast") });
 export const useRates = () => useQuery({ queryKey: ["rates"], queryFn: () => api<Rates>("/api/rates"),
   // a new currency's rates are fetched in the background: look again until they are in (or known not to exist)
   refetchInterval: (q) => (q.state.data?.enabled && q.state.data.currencies.some((c) => !c.latest && !c.error) ? 3000 : false) });

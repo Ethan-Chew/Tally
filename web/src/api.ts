@@ -58,5 +58,11 @@ export interface Dashboard {
   spending_by_category: { category_id: string | null; name: string; color: string; icon: string | null; amount: number }[];
   recent: { id: string; date: string; name: string; amount: number; currency: string; account_name: string; category_name: string | null; category_color: string | null; category_icon: string | null; is_transfer: boolean }[];
 }
+export interface ForecastEvent { date: string; due: string; name: string; amount: number; kind: "bill" | "income" | "transfer" | "scheduled"; key: string | null; late: boolean }
+export interface Forecast {
+  currency: string; today: string; available: number; cash: number; owed: number; buffer: number; safe_to_spend: number; safe_until: string;
+  payday: { date: string; name: string } | null; everyday_per_day: number; series: { date: string; balance: number }[]; events: ForecastEvent[];
+  accounts: { id: string; name: string; type: string; included: boolean; balance: number }[]; ignored: { key: string; name: string }[];
+}
 export interface Rates { enabled: boolean; home: string; checked_at: string | null; currencies: { currency: string; latest: string | null; error: string | null }[]; missing: string[] }
 export interface Me { id: string; email: string; first_name: string | null; last_name: string | null; default_period: string; currency: string; family_name: string | null }
