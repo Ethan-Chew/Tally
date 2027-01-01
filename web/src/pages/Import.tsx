@@ -1,15 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Icon } from "../components/Icon";
 import { api } from "../api";
 import { Amount } from "../components/EntryList";
+import { PageHero } from "../components/PageHero";
 import { Empty, ErrorNote, Field } from "../components/ui";
 import { useAccounts, useAction } from "../hooks";
 import { cx, fmtDate, money } from "../lib";
 
 interface Described { delimiter: string; headers: string[]; row_count: number; sample: string[][]; suggested_mapping: Record<string, string> }
 interface Preview {
-  account: string; currency: string; total_rows: number; valid: number; to_import: number; suggested: number; duplicates: number; imported: number;
+  account: string; currency: string; total_rows: number; valid: number; to_import: number; suggested: number; ruled: number; duplicates: number; imported: number;
   errors: { line: number; message: string }[]; error_count: number; unknown_categories: string[];
   preview: { date: string; name: string; amount: number; category: string }[]; income: number; expense: number;
 }
@@ -90,7 +90,7 @@ export default function Import() {
   if (result) {
     return (
       <div className="mx-auto max-w-xl space-y-4">
-        <h1 className="page-title">Import</h1>
+        <PageHero back={{ to: "/settings", label: "Back to settings" }} title="Import transactions" />
         <section className="card space-y-3 p-6 text-center">
           <div className="text-4xl">✓</div>
           <h2 className="text-lg font-semibold">Imported {result.imported} transaction{result.imported === 1 ? "" : "s"}</h2>
@@ -118,12 +118,10 @@ export default function Import() {
   );
 
   return (
-    <div className="max-w-4xl space-y-8 sm:space-y-10">
-      <div>
-        <div className="flex items-center gap-3"><Link to="/settings" className="icon-btn" aria-label="Back to settings"><Icon name="chevronLeft" /></Link><h1 className="page-title">Import transactions</h1></div>
-      </div>
+    <div className="page">
+      <PageHero back={{ to: "/settings", label: "Back to settings" }} title="Import transactions" facts={desc ? [{ label: "Rows found", value: desc.row_count.toLocaleString() }] : []} />
 
-      <section className="card space-y-4 p-5">
+      <section className="card space-y-4 p-5 sm:p-6">
         <h2 className="section-title">1 · File and account</h2>
         <div className="grid gap-4 sm:grid-cols-2">
           <Field label="Import into">
@@ -143,7 +141,7 @@ export default function Import() {
       </section>
 
       {desc && (
-        <section className="card space-y-4 p-5">
+        <section className="card space-y-4 p-5 sm:p-6">
           <div className="flex items-baseline justify-between"><h2 className="section-title">2 · Match the columns</h2><span className="muted text-xs">{desc.row_count} rows found</span></div>
           <div className="grid gap-3 sm:grid-cols-2">
             {colSelect("date", "Date")}
@@ -172,17 +170,17 @@ export default function Import() {
             <label className="flex items-center gap-2"><input type="checkbox" checked={createCats} onChange={(e) => setCreateCats(e.target.checked)} /> Create categories that don't exist yet</label>
             <label className="flex items-center gap-2"><input type="checkbox" checked={suggestCats} onChange={(e) => setSuggestCats(e.target.checked)} /> Fill missing categories from similar past transactions</label>
           </div>
-          <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-800">
+          <div className="overflow-x-auto rounded-xl bg-page">
             <table className="w-full text-xs">
-              <thead><tr className="bg-gray-50 dark:bg-gray-800/50">{desc.headers.map((h) => <th key={h} className="th whitespace-nowrap">{h}</th>)}</tr></thead>
-              <tbody>{desc.sample.map((r, i) => <tr key={i} className="border-t border-gray-100 dark:border-gray-800">{desc.headers.map((_, j) => <td key={j} className="whitespace-nowrap px-3 py-1.5">{r[j]}</td>)}</tr>)}</tbody>
+              <thead><tr>{desc.headers.map((h) => <th key={h} className="th whitespace-nowrap">{h}</th>)}</tr></thead>
+              <tbody>{desc.sample.map((r, i) => <tr key={i} className="border-t border-zinc-100">{desc.headers.map((_, j) => <td key={j} className="td whitespace-nowrap !py-2 !text-xs">{r[j]}</td>)}</tr>)}</tbody>
             </table>
           </div>
         </section>
       )}
 
       {desc && (
-        <section className="card space-y-4 p-5">
+        <section className="card space-y-4 p-5 sm:p-6">
           <h2 className="section-title">3 · Review</h2>
           {!ready ? <Empty>Choose the date, description and amount columns to see a preview.</Empty>
             : previewError ? <ErrorNote error={new Error(previewError)} />
@@ -190,31 +188,32 @@ export default function Import() {
             : (
               <>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div><div className="muted text-xs">Will import</div><div className="text-xl font-semibold tabular-nums">{preview.to_import}</div></div>
-                  <div><div className="muted text-xs">Duplicates skipped</div><div className="text-xl font-semibold tabular-nums">{preview.duplicates}</div></div>
-                  <div><div className="muted text-xs">Money out</div><div className="text-xl font-semibold tabular-nums">{money(preview.expense, preview.currency)}</div></div>
-                  <div><div className="muted text-xs">Money in</div><div className="text-xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">{money(preview.income, preview.currency)}</div></div>
+                  <div><div className="eyebrow">Will import</div><div className="stat mt-1">{preview.to_import}</div></div>
+                  <div><div className="eyebrow">Duplicates skipped</div><div className="stat mt-1">{preview.duplicates}</div></div>
+                  <div><div className="eyebrow">Money out</div><div className="stat mt-1">{money(preview.expense, preview.currency)}</div></div>
+                  <div><div className="eyebrow">Money in</div><div className="stat mt-1">{money(preview.income, preview.currency)}</div></div>
                 </div>
                 {preview.error_count > 0 && (
-                  <div className="rounded-lg bg-amber-50 p-3 text-sm dark:bg-amber-950/40">
-                    <div className="font-medium text-amber-800 dark:text-amber-300">{preview.error_count} row{preview.error_count === 1 ? "" : "s"} will be skipped</div>
-                    <ul className="mt-1 space-y-0.5 text-xs text-amber-800/90 dark:text-amber-300/90">
+                  <div className="rounded-xl bg-amber-50 p-4 text-sm">
+                    <div className="font-medium text-amber-700">{preview.error_count} row{preview.error_count === 1 ? "" : "s"} will be skipped</div>
+                    <ul className="mt-1 space-y-0.5 text-xs text-amber-700">
                       {preview.errors.slice(0, 6).map((e) => <li key={e.line}>Line {e.line}: {e.message}</li>)}
                       {preview.error_count > 6 && <li>…and {preview.error_count - 6} more</li>}
                     </ul>
                   </div>
                 )}
+                {preview.ruled > 0 && <p className="muted text-sm">{preview.ruled} row{preview.ruled === 1 ? "" : "s"} will be filled in by your rules.</p>}
                 {suggestCats && preview.suggested > 0 && <p className="muted text-sm">{preview.suggested} row{preview.suggested === 1 ? "" : "s"} will be categorized from similar past transactions.</p>}
                 {preview.unknown_categories.length > 0 && (
                   <p className="muted text-sm">{createCats ? "New categories to create" : "Not matched, left uncategorized"}: {preview.unknown_categories.join(", ")}</p>
                 )}
                 {preview.preview.length > 0 && (
-                  <div className="overflow-x-auto">
+                  <div className="-mx-5 overflow-x-auto sm:-mx-6">
                     <table className="w-full text-sm">
-                      <thead><tr className="border-b border-gray-200 dark:border-gray-800"><th className="th">Date</th><th className="th">Description</th><th className="th hidden sm:table-cell">Category</th><th className="th text-right">Amount</th></tr></thead>
+                      <thead><tr className="border-b border-zinc-200"><th className="th">Date</th><th className="th">Description</th><th className="th hidden sm:table-cell">Category</th><th className="th text-right">Amount</th></tr></thead>
                       <tbody>
                         {preview.preview.map((p, i) => (
-                          <tr key={i} className="border-b border-gray-100 last:border-0 dark:border-gray-800/60">
+                          <tr key={i} className="border-b border-zinc-100 last:border-0">
                             <td className="muted whitespace-nowrap td">{fmtDate(p.date, { day: "numeric", month: "short", year: "2-digit" })}</td>
                             <td className="td">{p.name}</td>
                             <td className={cx("hidden td sm:table-cell", !p.category && "muted")}>{p.category || "—"}</td>
@@ -223,7 +222,7 @@ export default function Import() {
                         ))}
                       </tbody>
                     </table>
-                    {preview.to_import > preview.preview.length && <p className="muted px-3 pt-2 text-xs">Showing the first {preview.preview.length} of {preview.to_import}.</p>}
+                    {preview.to_import > preview.preview.length && <p className="muted px-5 pt-2 text-xs sm:px-6">Showing the first {preview.preview.length} of {preview.to_import}.</p>}
                   </div>
                 )}
                 <ErrorNote error={run.error} />

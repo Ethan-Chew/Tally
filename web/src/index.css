@@ -1,48 +1,74 @@
 @import "tailwindcss";
 
-/* Light theme only: `dark:` utilities stay inert unless a .dark class is added. */
+/* `dark:` utilities follow the .dark class that theme.ts sets. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The Ethan Chew kit: warm neutrals, one teal, Inter. "white" is the page stock, a warm stone (never pure white); cards are `surface`. */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-accent: #5266eb;
-  /* secondary: a soft lavender used for chips, icon circles, active nav and secondary buttons */
-  --color-tint: #eef0fd;
-  --color-tint-strong: #dfe3fb;
-  --color-soft: #f2f3f9;
-  --color-page: #fafafb;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-accent: #0b6664;   /* teal dark enough for text and for buttons with white labels */
+  --color-brand: #12918f;    /* the kit's teal: charts and marks */
+  --color-apricot: #f7a072;
+  --color-orchid: #cc76a1;
+  --color-tint: #cfe3df;
+  --color-tint-strong: #bdd8d3;
+  --color-soft: #d9d7cf;
+  --color-page: #efede7;
+  --color-surface: #e5e3dc;
+  --color-white: #efede7;
+  --color-emerald-700: #046245; --color-red-600: #b91c1c; --color-red-700: #991b1b; --color-red-50: #eed7d0; --color-red-100: #e6c6bd; /* deep enough to read on the stone cards */
+  --color-zinc-50: #dedcd4; --color-zinc-100: #d5d3ca; --color-zinc-200: #c9c7be; --color-zinc-300: #b0aea5; --color-zinc-400: #7f7e77;
+  --color-zinc-500: #595954; --color-zinc-600: #50504c; --color-zinc-700: #3b3b38; --color-zinc-800: #292927; --color-zinc-900: #181818; --color-zinc-950: #111111;
+  --color-gray-50: #dedcd4; --color-gray-100: #d5d3ca; --color-gray-200: #c9c7be; --color-gray-300: #b0aea5; --color-gray-600: #50504c; --color-gray-800: #2e2e2e; --color-gray-900: #181818;
 }
 
 html { color-scheme: light; }
-:root { --chart-axis: #a1a1aa; --chart-grid: #f4f4f5; --chart-line: #e4e4e7; }
+:root {
+  --chart-axis: #62625d; --chart-grid: #d5d3ca; --chart-line: #c9c7be;
+  /* the gradient header in light: pale stone into soft teal, with dark ink */
+  --hero-bg: radial-gradient(ellipse 60% 110% at 100% 0, #f0b893 0, transparent 70%), linear-gradient(105deg, #e6e3da 8%, #a9d3ce 88%);
+  --hero-ink: #181818; --hero-muted: #3a4a48; --hero-line: #0b6664;
+  --hero-fill: #1818180f; --hero-fill-on: #efede7b3; --hero-border: #18181859; --hero-border-icon: #18181840; --hero-pill: #2c3a38; --hero-border-on: #18181833;
+  --hero-main: #0b6664; --hero-main-ink: #efede7; --hero-main-hover: #095452;
+  --hero-mix-1: #0b6664; --hero-mix-2: #ad4f1e; --hero-mix-3: #a5487a; --hero-mix-4: #18181899; --hero-mix-5: #18181866; --hero-mix-6: #1818183d;
+}
 
 /* Dark theme: the neutral scale is inverted and the tints/status colours re-balanced, so every utility class flips at once. */
 .dark {
   color-scheme: dark;
-  --color-white: #17181c;
-  --color-page: #0e0f12;
-  --color-zinc-50: #1b1c21;
-  --color-zinc-100: #212228;
-  --color-zinc-200: #2b2d35;
-  --color-zinc-300: #3a3d47;
-  --color-zinc-400: #727684;
-  --color-zinc-500: #9a9eac;
-  --color-zinc-600: #b3b7c3;
-  --color-zinc-700: #ced1da;
-  --color-zinc-800: #e4e6ec;
-  --color-zinc-900: #f4f5f8;
-  --color-zinc-950: #fafafa;
-  --color-accent: #7b8cff;
-  --color-tint: #232852;
-  --color-tint-strong: #2e3566;
-  --color-soft: #23252c;
+  --color-white: #161616;
+  --color-page: #161616;
+  --color-surface: #212121;
+  --color-soft: #2e2e2d;
+  --color-zinc-50: #272727;
+  --color-zinc-100: #2e2e2e;
+  --color-zinc-200: #3a3a39;
+  --color-zinc-300: #4c4c4a;
+  --color-zinc-400: #7f7f7b;
+  --color-zinc-500: #a0a09b;
+  --color-zinc-600: #b6b6b1;
+  --color-zinc-700: #cfcfca;
+  --color-zinc-800: #e0e0dc;
+  --color-zinc-900: #ecece8;
+  --color-zinc-950: #f5f5f2;
+  --color-accent: #2dc8c5;
+  --color-brand: #2dc8c5;
+  --color-tint: #1b3d3c;
+  --color-tint-strong: #25514f;
   --color-emerald-50: #10261e; --color-emerald-600: #34d399; --color-emerald-700: #6ee7b7;
   --color-rose-50: #2d171d;    --color-rose-600: #fb7185;    --color-rose-700: #fda4af;
   --color-red-50: #2d171d;     --color-red-100: #3a1d25; --color-red-700: #fca5a5;     --color-red-500: #f87171; --color-red-600: #f87171;
   --color-amber-50: #2c2210;   --color-amber-600: #fbbf24;   --color-amber-700: #fcd34d;
-  --chart-axis: #6c707d; --chart-grid: #23252c; --chart-line: #31343d;
+  --chart-axis: #949490; --chart-grid: #2e2e2e; --chart-line: #3a3a39;
+  --hero-bg: radial-gradient(ellipse 60% 110% at 100% 0, #a8623f 0, transparent 70%), linear-gradient(105deg, #161616 8%, #0e5f5d 88%);
+  --hero-ink: #fff; --hero-muted: #d3e2e0; --hero-line: #2dc8c5;
+  --hero-fill: #ffffff17; --hero-fill-on: #ffffff1f; --hero-border: #ffffff55; --hero-border-icon: #ffffff40; --hero-pill: #e3eeec; --hero-border-on: #ffffff66;
+  --hero-main: #fff; --hero-main-ink: #181818; --hero-main-hover: #e6efee;
+  --hero-mix-1: #2dc8c5; --hero-mix-2: #f7a072; --hero-mix-3: #e39ac1; --hero-mix-4: #ffffffb3; --hero-mix-5: #ffffff73; --hero-mix-6: #ffffff40;
 }
-input[type="checkbox"], input[type="radio"] { accent-color: #5266eb; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent); }
+/* the browser draws an empty checkbox in pure white */
+html:not(.dark) input[type="checkbox"]:not(:checked) { appearance: none; width: 13px; height: 13px; border: 1px solid var(--color-zinc-400); border-radius: 3px; background: var(--color-page); }
 body {
   @apply bg-page text-zinc-900 antialiased;
   font-size: 14px; /* un-sized text is 14px (was 16px); text-xs = 12px, titles/stat below */
@@ -52,37 +78,124 @@ body {
 
 @layer components {
   /* surfaces */
-  .card { @apply rounded-2xl border border-zinc-200/80 bg-white; }
-  .card-head { @apply flex items-center justify-between gap-4 border-b border-zinc-100 px-5 py-5 sm:px-7; }
-  .card-body { @apply p-5 sm:p-7; }
+  .card { @apply rounded-2xl bg-surface; }
+  .card-head { @apply flex items-center justify-between gap-4 px-5 pb-1 pt-5 sm:px-6 sm:pt-6; }
+  .card-body { @apply p-5 sm:p-6; }
+  .card-head + .card-body { @apply pt-3 sm:pt-3; }
+  /* a list inside a card: lines stay inside the padding, each item brings its own py-3 */
+  .rows { @apply divide-y divide-zinc-100 px-5 py-2 sm:px-6 sm:py-3; }
+  .card-head + .rows { @apply pt-0 sm:pt-0; }
+
+  /* page: cards 16px apart, under the gradient header */
+  .page { @apply flex flex-col gap-4; }
 
   /* type: titles are clearly separated from body text by size, weight, colour and spacing */
-  .page-title { @apply text-[28px] font-semibold leading-tight tracking-tight text-zinc-900; }
   .page-sub { @apply mt-2 text-sm text-zinc-500; }
   .section-title { @apply text-[18px] font-semibold leading-snug tracking-tight text-zinc-900; }
   .card-sub { @apply mt-1 text-[13px] text-zinc-500; }
-  .eyebrow { @apply text-xs font-medium text-zinc-500; }
+  .eyebrow { @apply tabular-nums text-xs font-medium text-zinc-500; }
   .hero-num { @apply text-[32px] font-semibold leading-none tabular-nums tracking-tight; }
   .muted { @apply text-zinc-500; }
   .stat { @apply text-[22px] font-semibold tabular-nums tracking-tight text-zinc-900; }
 
   /* controls */
-  .btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-soft px-4 text-[13px] font-medium text-zinc-800 transition hover:bg-tint-strong disabled:opacity-50; }
+  .btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-soft px-4 text-[13px] font-medium text-zinc-800 transition hover:bg-tint-strong active:scale-[0.97] disabled:opacity-50; }
   .btn-primary { @apply bg-accent text-white hover:opacity-90; }
-  .dark .btn-primary { color: #0e0f12; }
+  .dark .btn-primary { color: #161616; }
   .btn-danger { @apply bg-red-50 text-red-600 hover:bg-red-100; }
   .btn-ghost { @apply bg-transparent hover:bg-soft; }
-  .icon-btn { @apply inline-flex h-9 w-9 items-center justify-center rounded-full bg-soft text-zinc-600 transition hover:bg-tint-strong hover:text-accent; }
-  .icon-circle { @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-tint text-accent; }
+  .icon-btn { @apply inline-flex h-9 w-9 items-center justify-center rounded-full bg-soft text-zinc-600 transition hover:bg-tint-strong hover:text-accent active:scale-95; }
+  .icon-circle { @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tint text-accent; }
+  .icon-circle > svg { width: 1rem; height: 1rem; }
   .chip { @apply inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-xs font-medium text-accent; }
-  .input { @apply h-8 w-full rounded-lg border border-zinc-200 bg-white px-3 text-[13px] outline-none transition placeholder:text-zinc-400 focus:border-accent focus:ring-4 focus:ring-accent/10; }
+  .input { @apply h-10 w-full rounded-xl border border-zinc-200 bg-white px-3 text-[14px] outline-none transition placeholder:text-zinc-400 focus:border-accent focus:ring-4 focus:ring-accent/10; }
+  /* a field inside a line of a card: no box until it is pointed at */
+  .line-input { @apply h-9 rounded-lg bg-transparent px-1.5 text-[13px] font-medium outline-none transition hover:bg-soft focus-visible:ring-2 focus-visible:ring-accent; }
+  input[type="file"].input { @apply py-2; }
   textarea.input { @apply h-auto py-2; }
   .label { @apply mb-1.5 block text-xs font-medium text-zinc-600; }
   .pill { @apply rounded-full px-2 py-0.5 text-[11px] font-medium; }
 
   /* tables */
-  .th { @apply px-4 py-2.5 text-left text-xs font-medium text-zinc-500 first:pl-5 last:pr-5 sm:first:pl-7 sm:last:pr-7; }
-  .td { @apply px-4 py-3 text-[13px] first:pl-5 last:pr-5 sm:first:pl-7 sm:last:pr-7; }
+  .th { @apply px-4 py-2.5 text-left text-xs font-medium text-zinc-500 first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6; }
+  .td { @apply px-4 py-3 text-[13px] first:pl-5 last:pr-5 sm:first:pl-6 sm:last:pr-6; }
+}
+
+@layer components {
+  /* the gradient header: the one loud thing on a page, coloured by the --hero-* variables above */
+  .hero { color: var(--hero-ink); background: var(--hero-bg); }
+  .hero-muted { color: var(--hero-muted); }
+  .hero-btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition active:scale-[0.97]; border-color: var(--hero-border); color: var(--hero-ink); }
+  .hero-btn:hover { background-color: var(--hero-fill-on); }
+  .hero-btn-main { border-color: transparent; background: var(--hero-main); color: var(--hero-main-ink); }
+  .hero-btn-main:hover { background: var(--hero-main-hover); }
+  .hero-icon { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition active:scale-95; border-color: var(--hero-border-icon); color: var(--hero-ink); }
+  .hero-icon:hover { background: var(--hero-fill-on); }
+  .hero-chip { @apply inline-block rounded-full px-2.5 py-1 text-xs font-medium tabular-nums; background: var(--hero-fill-on); }
+  .hero-select { @apply appearance-none pr-9; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1rem; }
+  html:not(.dark) .hero-select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23181818' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E"); }
+  .hero-link { @apply underline underline-offset-4; text-decoration-color: color-mix(in srgb, var(--hero-ink) 45%, transparent); }
+  .hero-link:hover { text-decoration-color: var(--hero-ink); }
+  .amount-input::placeholder { color: var(--hero-ink); opacity: 0.35; }
+  /* an amount that can be changed in place: reads as text, underlined like the other things to click */
+  .hero-input { @apply block bg-transparent p-0 tabular-nums underline underline-offset-4 outline-none; color: var(--hero-ink); text-decoration-style: dashed; text-decoration-color: color-mix(in srgb, var(--hero-ink) 50%, transparent); }
+  .hero-input:hover { text-decoration-color: var(--hero-ink); }
+  .hero-input:focus { text-decoration: none; box-shadow: 0 2px 0 var(--hero-ink); }
+  .hero-select option { background: var(--color-page); color: var(--color-zinc-900); }
+  .hero-pills { @apply relative inline-flex rounded-full p-1; background: var(--hero-fill); }
+  .hero-pill { @apply whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition; color: var(--hero-pill); }
+  .hero-pill:hover { color: var(--hero-ink); }
+  .hero-pill-on { color: var(--hero-ink); }
+  /* the highlight of the chosen tab is a layer of its own, so that it can slide (motion.ts) */
+  .hero-pill, .pill-on { position: relative; z-index: 0; }
+  .hero-pill-on::before, .pill-on::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 9999px; }
+  .hero-pill-on::before { background: var(--hero-fill-on); box-shadow: inset 0 0 0 1px var(--hero-border-on); }
+  .pill-on::before { background: var(--pill, var(--color-white)); }
+  .hero a:focus-visible, .hero button:focus-visible, .hero select:focus-visible { outline: 2px solid var(--hero-ink); outline-offset: 2px; }
+}
+
+/* Movement. Short, and only to show where things come from. Nothing is held after it ends: a held transform would trap the pop-ups inside. */
+:root { --ease: cubic-bezier(0.22, 0.8, 0.24, 1); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes dim { from { background-color: transparent; } }
+@keyframes undim { to { background-color: transparent; } }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes wipe { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
+@keyframes open { from { height: 0; opacity: 0; overflow: clip; } to { height: auto; overflow: clip; } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+@keyframes sheet-away { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
+
+/* a page: its header, then its cards one after the other */
+.hero-slot > * { animation: rise 320ms var(--ease) backwards; }
+:is(.page, .enter) > :not(.sheet, .page) { animation: rise 360ms var(--ease) backwards; }
+:is(.page, .enter) > :nth-child(2) { animation-delay: 40ms; }
+:is(.page, .enter) > :nth-child(3) { animation-delay: 80ms; }
+:is(.page, .enter) > :nth-child(n + 4) { animation-delay: 120ms; }
+/* a chart draws from left to right, a bar fills up */
+.wipe { animation: wipe 700ms var(--ease) backwards; }
+.bar { transform-origin: left; animation: grow 600ms var(--ease) backwards; transition: width 400ms var(--ease); }
+/* something that unfolds: its height too, where the browser can */
+.reveal { animation: rise 220ms var(--ease) backwards; }
+@supports (interpolate-size: allow-keywords) {
+  .reveal { interpolate-size: allow-keywords; animation: open 260ms var(--ease) backwards; }
+  .sheet .reveal { animation: fade 220ms backwards; } /* the pop-up itself changes height */
+}
+/* pop-ups: up from the bottom on a phone, a small step forward on a larger screen */
+.sheet { animation: dim 180ms backwards; } /* only the backdrop fades: the pop-up stays solid */
+.sheet > * { animation: sheet-up 340ms var(--ease) backwards; }
+.sheet-out { pointer-events: none; animation: undim 200ms forwards; }
+.sheet-out > * { animation: sheet-down 200ms ease-in forwards; }
+.sheet-out > * * { animation: none !important; }
+@media (width >= 40rem) {
+  .sheet > * { animation: sheet-in 240ms var(--ease) backwards; }
+  .sheet-out > * { animation: sheet-away 160ms ease-in forwards; }
+}
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; transition: none !important; }
 }
 
 @keyframes shimmer { 0% { opacity: 1 } 50% { opacity: .45 } 100% { opacity: 1 } }

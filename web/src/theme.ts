@@ -1,3 +1,5 @@
+import { calm } from "./motion";
+
 /** Light / dark / follow-the-system. The `dark` class on <html> flips the colour variables defined in index.css. */
 export type Theme = "system" | "light" | "dark";
 const KEY = "maybe.theme";
@@ -14,11 +16,15 @@ export const isDark = (t: Theme = getTheme()) => t === "dark" || (t === "system"
 
 export function applyTheme(t: Theme = getTheme()) {
   document.documentElement.classList.toggle("dark", isDark(t));
+  // the phone's status bar continues the top of the header
+  document.querySelector<HTMLMetaElement>('meta[name="theme-color"]')!.content = isDark(t) ? "#161616" : "#e6e3da";
 }
 
 export function setTheme(t: Theme) {
   try { localStorage.setItem(KEY, t); } catch { /* ignore */ }
-  applyTheme(t);
+  // one look fades into the other, where the browser can
+  if (isDark(t) !== document.documentElement.classList.contains("dark") && "startViewTransition" in document && !calm()) document.startViewTransition(() => applyTheme(t));
+  else applyTheme(t);
 }
 
 /** Re-apply when the OS theme changes (only matters in "system" mode). */

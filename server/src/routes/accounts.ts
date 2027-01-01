@@ -8,6 +8,7 @@ import { ACCOUNT_TABLES, classify, insertValuation, ownedAccount, type AccountTy
 import { recomputeAccount } from "../services/balances.js";
 import { detachTransactions, ENTRY_TABLES } from "../services/entries.js";
 import { loadFx } from "../services/fx.js";
+import { syncRatesSoon } from "../services/rates.js";
 
 const typeEnum = z.enum(Object.keys(ACCOUNT_TABLES) as [AccountType, ...AccountType[]]);
 const a = s.accounts;
@@ -84,7 +85,7 @@ export async function accountRoutes(app: FastifyInstance) {
       req.body,
     );
     const currency = (body.currency ?? req.user.currency).toUpperCase();
-    return db.transaction(async (tx) => {
+    const created = await db.transaction(async (tx) => {
       const table = ACCOUNT_TABLES[body.type];
       const [detail] = await tx.insert(table).values(stamps()).returning({ id: table.id });
       const [acct] = await tx
@@ -96,6 +97,8 @@ export async function accountRoutes(app: FastifyInstance) {
       await recomputeAccount(tx, acct!.id);
       return { id: acct!.id };
     });
+    if (currency !== req.user.currency) syncRatesSoon(req.user.familyId, req.user.currency);
+    return created;
   });
 
   app.patch("/api/accounts/:id", async (req) => {

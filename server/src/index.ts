@@ -22,6 +22,11 @@ import { recurringRoutes } from "./routes/recurring.js";
 import { cashflowRoutes } from "./routes/cashflow.js";
 import { suggestRoutes } from "./routes/suggest.js";
 import { reportRoutes } from "./routes/reports.js";
+import { forecastRoutes } from "./routes/forecast.js";
+import { ruleRoutes } from "./routes/rules.js";
+import { reviewRoutes } from "./routes/review.js";
+import { rateRoutes } from "./routes/rates.js";
+import { scheduleRates } from "./services/rates.js";
 
 const app = Fastify({ logger: { level: process.env.LOG_LEVEL ?? "info" } });
 await app.register(compress, { threshold: 1024 });
@@ -49,7 +54,7 @@ app.setErrorHandler((err: any, _req, reply) => {
 
 registerOwner(app);
 app.get("/api/health", async () => ({ ok: true }));
-for (const r of [accountRoutes, entryRoutes, transferRoutes, taxonomyRoutes, budgetRoutes, dashboardRoutes, calendarRoutes, meRoutes, importRoutes, systemRoutes, recurringRoutes, cashflowRoutes, suggestRoutes, reportRoutes]) await app.register(r);
+for (const r of [accountRoutes, entryRoutes, transferRoutes, taxonomyRoutes, budgetRoutes, dashboardRoutes, calendarRoutes, meRoutes, importRoutes, systemRoutes, recurringRoutes, cashflowRoutes, suggestRoutes, reportRoutes, rateRoutes, forecastRoutes, ruleRoutes, reviewRoutes]) await app.register(r);
 
 // In production, serve the built SPA
 const webDist = resolve(dirname(fileURLToPath(import.meta.url)), "../../web/dist");
@@ -69,6 +74,7 @@ if (existsSync(webDist)) {
 
 const port = Number(process.env.PORT ?? 3001);
 await app.listen({ port, host: process.env.HOST ?? "127.0.0.1" });
+scheduleRates((m) => app.log.info(m));
 const close = async () => { await app.close(); await pool.end(); process.exit(0); };
 process.on("SIGINT", close);
 process.on("SIGTERM", close);

@@ -42,6 +42,12 @@ export function normaliseName(s: string): string {
   return s.toLowerCase().replace(/[0-9#*]+/g, " ").replace(/[^a-z\s.&']/g, " ").replace(/\s+/g, " ").trim();
 }
 
+/** What a transaction is grouped by: its direction and its merchant (or description). Null when there is no usable name. */
+export function recurringKey(t: Pick<Txn, "amount" | "name" | "merchant">): string | null {
+  const norm = normaliseName(t.merchant?.trim() || t.name);
+  return t.amount && norm ? `${t.amount > 0 ? "expense" : "income"}:${norm}` : null;
+}
+
 /** Same day of month, clamped to the month's length, `n` months later. */
 export function addMonths(date: string, n: number, anchorDay = Number(date.slice(8, 10))): string {
   const y = Number(date.slice(0, 4));
@@ -80,12 +86,9 @@ export function dueDates(r: Pick<Recurring, "cadence" | "next_due" | "last_date"
 export function detectRecurring(txns: Txn[], today: string): Recurring[] {
   const groups = new Map<string, { name: string; direction: "expense" | "income"; items: Txn[] }>();
   for (const t of txns) {
-    if (!t.amount) continue;
-    const label = t.merchant?.trim() || t.name;
-    const norm = normaliseName(label);
-    if (!norm) continue;
+    const key = recurringKey(t);
+    if (!key) continue;
     const direction = t.amount > 0 ? "expense" : "income";
-    const key = `${direction}:${norm}`;
     const g = groups.get(key) ?? { name: t.merchant?.trim() || t.name.trim(), direction, items: [] };
     g.items.push(t);
     groups.set(key, g);

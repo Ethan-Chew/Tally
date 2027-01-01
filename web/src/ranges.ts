@@ -6,6 +6,8 @@ export const RANGE_LABELS: Record<Range, string> = {
   month: "This month", last: "Last month", "3m": "Last 3 months", "6m": "Last 6 months", ytd: "Year to date", "12m": "Last 12 months", all: "All time",
 };
 
+export const RANGE_OPTIONS = (Object.keys(RANGE_LABELS) as Range[]).map((value) => ({ value, label: RANGE_LABELS[value] }));
+
 const iso = (d: Date) => d.toLocaleDateString("en-CA");
 
 /** First and last day (inclusive, ending today unless the range is a past month) of a named range. */

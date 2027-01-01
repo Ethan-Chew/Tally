@@ -8,6 +8,9 @@ import { guessMapping, inferDateFormat, parseAmount, parseCsv, parseDate } from 
 import { HttpError, parse, uuid } from "../lib/util.js";
 import { ownedAccount } from "../services/accounts.js";
 import { recomputeAccount } from "../services/balances.js";
+import { fillBlanks, type Fields } from "../lib/rules.js";
+import { setTags } from "../services/entries.js";
+import { loadRules } from "../services/rules.js";
 import { learnCategories, suggestCategory } from "../services/suggest.js";
 
 const CHUNK = 500; // rows per insert statement
@@ -108,18 +111,26 @@ export async function importRoutes(app: FastifyInstance) {
       });
     }
 
-    // a category named in the file wins; only rows without a usable one are filled from history
+    // a category named in the file wins, then the rules, and only rows still without one are filled from history
+    const rules = await loadRules(req.user.familyId);
+    const ruled = new Map<Parsed, Partial<Fields>>();
+    for (const p of toImport) {
+      const inFile = p.category && (catByName.get(p.category.toLowerCase()) ?? (b.create_categories ? "new" : null));
+      const fill = fillBlanks(rules, p.name, { category_id: inFile || null, merchant_id: null, tag_ids: [] });
+      if (Object.keys(fill).length) ruled.set(p, fill);
+    }
     const learned = b.suggest_categories ? await learnCategories(req.user.familyId) : null;
     const suggested = new Map<Parsed, string>();
     if (learned) for (const p of toImport) {
       if (p.category && (catByName.has(p.category.toLowerCase()) || b.create_categories)) continue;
+      if (ruled.get(p)?.category_id) continue;
       const id = suggestCategory(learned, p.name);
       if (id) suggested.set(p, id);
     }
 
     const unknownCats = [...new Set(toImport.map((p) => p.category).filter((c) => c && !catByName.has(c.toLowerCase())))];
     const summary = {
-      account: acct.name, currency: acct.currency, date_format_used: dateFormat, total_rows: data.length, valid: parsed.length, to_import: toImport.length, suggested: suggested.size,
+      account: acct.name, currency: acct.currency, date_format_used: dateFormat, total_rows: data.length, valid: parsed.length, to_import: toImport.length, suggested: suggested.size, ruled: ruled.size,
       duplicates, errors: errors.slice(0, 50), error_count: errors.length, unknown_categories: unknownCats,
       preview: toImport.slice(0, 8).map((p) => ({ date: p.date, name: p.name, amount: p.amount, category: p.category })),
       income: toImport.filter((p) => p.amount < 0).reduce((s, p) => s - p.amount, 0),
@@ -141,9 +152,10 @@ export async function importRoutes(app: FastifyInstance) {
       const rows = toImport.map((p) => ({ id: randomUUID(), p }));
       for (let i = 0; i < rows.length; i += CHUNK) {
         const chunk = rows.slice(i, i + CHUNK);
-        await tx.insert(t).values(chunk.map(({ id, p }) => ({ id, category_id: catByName.get(p.category.toLowerCase()) ?? suggested.get(p) ?? null, ...now })));
+        await tx.insert(t).values(chunk.map(({ id, p }) => ({ id, category_id: catByName.get(p.category.toLowerCase()) ?? ruled.get(p)?.category_id ?? suggested.get(p) ?? null, merchant_id: ruled.get(p)?.merchant_id ?? null, ...now })));
         await tx.insert(e).values(chunk.map(({ id, p }) => ({ account_id: acct.id, entryable_type: "Account::Transaction", entryable_id: id, amount: p.amount, currency: acct.currency, date: p.date, name: p.name, notes: p.notes || null, excluded: false, ...now })));
       }
+      for (const { id, p } of rows) { const tagIds = ruled.get(p)?.tag_ids; if (tagIds) await setTags(tx, id, tagIds); }
       await recomputeAccount(tx, acct.id);
     });
     return { ...summary, imported: toImport.length };
