@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Area, AreaChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { api, type Forecast as Data } from "../api";
 import { Icon } from "../components/Icon";
+import { PlanTabs } from "../components/PageTabs";
 import { BigMoney, Empty, ErrorNote, MoneyInput, PageSkeleton, Pills } from "../components/ui";
 import { useAction, useForecast } from "../hooks";
 import { safeText } from "../components/SafeToSpend";
@@ -29,6 +30,7 @@ export default function ForecastPage() {
         <h1 className="page-title">Forecast</h1>
         <Pills value={range} options={[...RANGES]} onChange={setRange} />
       </div>
+      <PlanTabs />
 
       <section className="card">
         <div className="px-5 pt-6 sm:px-7 sm:pt-7">
@@ -41,15 +43,15 @@ export default function ForecastPage() {
             <AreaChart data={series} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
               <defs>
                 <linearGradient id="fc" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#5266eb" stopOpacity={0.16} />
-                  <stop offset="100%" stopColor="#5266eb" stopOpacity={0} />
+                  <stop offset="0%" stopColor="var(--color-brand)" stopOpacity={0.16} />
+                  <stop offset="100%" stopColor="var(--color-brand)" stopOpacity={0} />
                 </linearGradient>
               </defs>
               <XAxis dataKey="date" tickFormatter={short} tick={{ fontSize: 11, fill: "var(--chart-axis)" }} minTickGap={48} axisLine={false} tickLine={false} />
               <YAxis width={44} tickFormatter={axisNum} tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} />
               <Tooltip formatter={(v) => money(Number(v), cur)} labelFormatter={(l) => fmtDate(String(l))} contentStyle={{ borderRadius: 10, fontSize: 12, border: "1px solid var(--chart-line)", boxShadow: "none", background: "var(--color-white)", color: "var(--color-zinc-900)" }} />
               {low.balance < 0 && <ReferenceLine y={0} stroke="var(--chart-axis)" strokeDasharray="3 3" />}
-              <Area isAnimationActive={false} type="stepAfter" dataKey="balance" name="Projected" stroke="#5266eb" strokeWidth={2} fill="url(#fc)" />
+              <Area isAnimationActive={false} type="stepAfter" dataKey="balance" name="Projected" stroke="var(--color-brand)" strokeWidth={2} fill="url(#fc)" />
             </AreaChart>
           </ResponsiveContainer>
         </div>

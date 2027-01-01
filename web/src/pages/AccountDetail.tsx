@@ -74,11 +74,11 @@ export default function AccountDetail() {
           {shown.length > 1 ? (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={shown} margin={{ top: 5, right: 0, left: 0, bottom: 0 }}>
-                <defs><linearGradient id="bal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6366f1" stopOpacity={0.3} /><stop offset="100%" stopColor="#6366f1" stopOpacity={0} /></linearGradient></defs>
+                <defs><linearGradient id="bal" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-brand)" stopOpacity={0.3} /><stop offset="100%" stopColor="var(--color-brand)" stopOpacity={0} /></linearGradient></defs>
                 <XAxis dataKey="date" tickFormatter={(v) => fmtDate(v, { day: "numeric", month: "short" })} tick={{ fontSize: 11 }} minTickGap={40} axisLine={false} tickLine={false} />
                 <YAxis hide domain={["dataMin", "dataMax"]} />
                 <Tooltip formatter={(v) => money(Number(v), a.currency)} labelFormatter={(l) => fmtDate(String(l))} contentStyle={{ borderRadius: 8, fontSize: 12 }} />
-                <Area type="stepAfter" dataKey="balance" name="Balance" stroke="#6366f1" strokeWidth={2} fill="url(#bal)" />
+                <Area type="stepAfter" dataKey="balance" name="Balance" stroke="var(--color-brand)" strokeWidth={2} fill="url(#bal)" />
               </AreaChart>
             </ResponsiveContainer>
           ) : <Empty>No balance history in this range.</Empty>}

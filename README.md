@@ -68,8 +68,9 @@ There is **no login**: the app acts as the first user/family in your database, s
 | **Rules** | "When the description contains GRAB, use this category, merchant and tags." Rules run on CSV imports and new transactions, and can be applied to past ones after a preview. They only fill in blanks; a category in the CSV comes first, then rules, then suggestions from history. |
 | **Review** | Home counts transactions without a category and possible duplicates. Go through them one card at a time: swipe (or use the arrow keys) to accept the suggestion or skip, pick another category, and turn the choice into a rule. Nothing is deleted unless you press Delete. |
 | **Import** | Upload (or paste) a bank CSV, match columns, preview, import. See below. |
-| **Privacy** | The eye button (sidebar on desktop, top bar on phones) hides every amount in the app, including charts, the calendar and editable budget fields. The choice is remembered in the browser. |
-| **Home** | Net-worth chart (7D-All), assets vs. liabilities, cash flow, spending by category, budget progress, recent activity. |
+| **Privacy** | The eye button (top right) hides every amount in the app, including charts, the calendar and editable budget fields. The choice is remembered in the browser. |
+| **Home** | Net worth with its chart (7D-All), assets, liabilities and net flow in the header. Below it: safe to spend, budget left, anything to tidy up, spending by category, accounts and recent activity. |
+| **Getting around** | Six pages in the top menu (Plan holds Forecast, Calendar and Recurring). Search (⌘K or Ctrl+K) jumps to any page, account or transaction. Phones get a tab bar with an add button, and the top-left button opens the full menu. |
 | **Categories** | Manage categories, merchants and tags. Untick *Include in budget* on a category to keep it out of the budget while it still shows in transactions, reports and charts. |
 
 ## CSV import

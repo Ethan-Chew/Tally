@@ -46,7 +46,7 @@ export default function Transactions() {
 
   return (
     <div className="space-y-6 sm:space-y-8">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Transactions</h1>
         <div className="flex items-center gap-2">
           <Link to="/settings/import" className="icon-btn" aria-label="Import CSV" title="Import CSV"><Icon name="upload" /></Link>

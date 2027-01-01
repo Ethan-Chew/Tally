@@ -5,7 +5,7 @@ import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer,
 import { api, qs, type Entry } from "../api";
 import { EntryList } from "../components/EntryList";
 import { TransactionModal } from "../components/EntryForms";
-import { ReportTabs } from "../components/ReportTabs";
+import { ReportTabs } from "../components/PageTabs";
 import { Empty, LoadMore, PageSkeleton, Pills } from "../components/ui";
 import { useEntries } from "../hooks";
 import { axisNum, cx, fmtDate, money } from "../lib";
@@ -18,7 +18,7 @@ interface Resp {
 }
 
 // used when the grouping has no colour of its own (merchants, some tags)
-const PALETTE = ["#5266eb", "#10b981", "#f59e0b", "#ec4899", "#06b6d4", "#8b5cf6", "#ef4444", "#84cc16", "#f97316", "#14b8a6", "#a855f7"];
+const PALETTE = ["#12918f", "#f7a072", "#cc76a1", "#f59e0b", "#06b6d4", "#8b5cf6", "#ef4444", "#84cc16", "#f97316", "#a855f7"];
 const GREY = "#9ca3af";
 const FILTER_KEY = { category: "category_id", tag: "tag_id", merchant: "merchant_id" } as const;
 const GROUP_LABEL = { category: "category", merchant: "merchant", tag: "tag" } as const;

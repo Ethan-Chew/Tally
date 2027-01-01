@@ -1,48 +1,58 @@
 @import "tailwindcss";
 
-/* Light theme only: `dark:` utilities stay inert unless a .dark class is added. */
+/* `dark:` utilities follow the .dark class that theme.ts sets. */
 @custom-variant dark (&:where(.dark, .dark *));
 
+/* The Ethan Chew kit: warm neutrals, one teal, Inter. "white" is the page stock (never pure white); cards are `surface`. */
 @theme {
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  --color-accent: #5266eb;
-  /* secondary: a soft lavender used for chips, icon circles, active nav and secondary buttons */
-  --color-tint: #eef0fd;
-  --color-tint-strong: #dfe3fb;
-  --color-soft: #f2f3f9;
-  --color-page: #fafafb;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-accent: #0e7472;   /* teal dark enough for text and for buttons with white labels */
+  --color-brand: #12918f;    /* the kit's teal: charts and marks */
+  --color-apricot: #f7a072;
+  --color-orchid: #cc76a1;
+  --color-tint: #d9ecea;
+  --color-tint-strong: #c5e0dd;
+  --color-soft: #e1e1dd;
+  --color-page: #f7f7f5;
+  --color-surface: #ededea;
+  --color-white: #f7f7f5;
+  --color-zinc-50: #e7e7e3; --color-zinc-100: #dededa; --color-zinc-200: #d3d3ce; --color-zinc-300: #b9b9b3; --color-zinc-400: #8a8a85;
+  --color-zinc-500: #62625e; --color-zinc-600: #50504c; --color-zinc-700: #3b3b38; --color-zinc-800: #292927; --color-zinc-900: #181818; --color-zinc-950: #111111;
+  --color-gray-50: #e7e7e3; --color-gray-100: #dededa; --color-gray-200: #d3d3ce; --color-gray-300: #b9b9b3; --color-gray-600: #50504c; --color-gray-800: #2e2e2e; --color-gray-900: #181818;
 }
 
 html { color-scheme: light; }
-:root { --chart-axis: #a1a1aa; --chart-grid: #f4f4f5; --chart-line: #e4e4e7; }
+:root { --chart-axis: #6e6e6a; --chart-grid: #dededa; --chart-line: #d3d3ce; }
 
 /* Dark theme: the neutral scale is inverted and the tints/status colours re-balanced, so every utility class flips at once. */
 .dark {
   color-scheme: dark;
-  --color-white: #17181c;
-  --color-page: #0e0f12;
-  --color-zinc-50: #1b1c21;
-  --color-zinc-100: #212228;
-  --color-zinc-200: #2b2d35;
-  --color-zinc-300: #3a3d47;
-  --color-zinc-400: #727684;
-  --color-zinc-500: #9a9eac;
-  --color-zinc-600: #b3b7c3;
-  --color-zinc-700: #ced1da;
-  --color-zinc-800: #e4e6ec;
-  --color-zinc-900: #f4f5f8;
-  --color-zinc-950: #fafafa;
-  --color-accent: #7b8cff;
-  --color-tint: #232852;
-  --color-tint-strong: #2e3566;
-  --color-soft: #23252c;
+  --color-white: #161616;
+  --color-page: #161616;
+  --color-surface: #212121;
+  --color-soft: #2e2e2d;
+  --color-zinc-50: #272727;
+  --color-zinc-100: #2e2e2e;
+  --color-zinc-200: #3a3a39;
+  --color-zinc-300: #4c4c4a;
+  --color-zinc-400: #7f7f7b;
+  --color-zinc-500: #a0a09b;
+  --color-zinc-600: #b6b6b1;
+  --color-zinc-700: #cfcfca;
+  --color-zinc-800: #e0e0dc;
+  --color-zinc-900: #ecece8;
+  --color-zinc-950: #f5f5f2;
+  --color-accent: #2dc8c5;
+  --color-brand: #2dc8c5;
+  --color-tint: #1b3d3c;
+  --color-tint-strong: #25514f;
   --color-emerald-50: #10261e; --color-emerald-600: #34d399; --color-emerald-700: #6ee7b7;
   --color-rose-50: #2d171d;    --color-rose-600: #fb7185;    --color-rose-700: #fda4af;
   --color-red-50: #2d171d;     --color-red-100: #3a1d25; --color-red-700: #fca5a5;     --color-red-500: #f87171; --color-red-600: #f87171;
   --color-amber-50: #2c2210;   --color-amber-600: #fbbf24;   --color-amber-700: #fcd34d;
-  --chart-axis: #6c707d; --chart-grid: #23252c; --chart-line: #31343d;
+  --chart-axis: #949490; --chart-grid: #2e2e2e; --chart-line: #3a3a39;
 }
-input[type="checkbox"], input[type="radio"] { accent-color: #5266eb; }
+input[type="checkbox"], input[type="radio"] { accent-color: var(--color-accent); }
 body {
   @apply bg-page text-zinc-900 antialiased;
   font-size: 14px; /* un-sized text is 14px (was 16px); text-xs = 12px, titles/stat below */
@@ -52,7 +62,7 @@ body {
 
 @layer components {
   /* surfaces */
-  .card { @apply rounded-2xl border border-zinc-200/80 bg-white; }
+  .card { @apply rounded-2xl bg-surface; }
   .card-head { @apply flex items-center justify-between gap-4 border-b border-zinc-100 px-5 py-5 sm:px-7; }
   .card-body { @apply p-5 sm:p-7; }
 
@@ -61,7 +71,7 @@ body {
   .page-sub { @apply mt-2 text-sm text-zinc-500; }
   .section-title { @apply text-[18px] font-semibold leading-snug tracking-tight text-zinc-900; }
   .card-sub { @apply mt-1 text-[13px] text-zinc-500; }
-  .eyebrow { @apply text-xs font-medium text-zinc-500; }
+  .eyebrow { @apply tabular-nums text-xs font-medium text-zinc-500; }
   .hero-num { @apply text-[32px] font-semibold leading-none tabular-nums tracking-tight; }
   .muted { @apply text-zinc-500; }
   .stat { @apply text-[22px] font-semibold tabular-nums tracking-tight text-zinc-900; }
@@ -69,7 +79,7 @@ body {
   /* controls */
   .btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-soft px-4 text-[13px] font-medium text-zinc-800 transition hover:bg-tint-strong disabled:opacity-50; }
   .btn-primary { @apply bg-accent text-white hover:opacity-90; }
-  .dark .btn-primary { color: #0e0f12; }
+  .dark .btn-primary { color: #161616; }
   .btn-danger { @apply bg-red-50 text-red-600 hover:bg-red-100; }
   .btn-ghost { @apply bg-transparent hover:bg-soft; }
   .icon-btn { @apply inline-flex h-9 w-9 items-center justify-center rounded-full bg-soft text-zinc-600 transition hover:bg-tint-strong hover:text-accent; }
@@ -83,6 +93,23 @@ body {
   /* tables */
   .th { @apply px-4 py-2.5 text-left text-xs font-medium text-zinc-500 first:pl-5 last:pr-5 sm:first:pl-7 sm:last:pr-7; }
   .td { @apply px-4 py-3 text-[13px] first:pl-5 last:pr-5 sm:first:pl-7 sm:last:pr-7; }
+}
+
+@layer components {
+  /* the gradient header: the one loud thing on a page, the same in light and dark */
+  .hero { color: #fff; background: radial-gradient(ellipse 60% 110% at 100% 0, #a8623f 0, transparent 70%), linear-gradient(105deg, #161616 8%, #0e5f5d 88%); }
+  .hero-muted { color: #d3e2e0; }
+  .hero-btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition; border-color: #ffffff55; color: #fff; }
+  .hero-btn:hover { background: #ffffff1f; }
+  .hero-btn-main { border-color: transparent; background: #fff; color: #181818; }
+  .hero-btn-main:hover { background: #e6efee; }
+  .hero-icon { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition; border-color: #ffffff40; color: #fff; }
+  .hero-icon:hover { background: #ffffff1f; }
+  .hero-pills { @apply inline-flex rounded-full p-1; background: #ffffff17; }
+  .hero-pill { @apply whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition; color: #e3eeec; }
+  .hero-pill:hover { color: #fff; }
+  .hero-pill-on { background: #ffffff1f; color: #fff; box-shadow: inset 0 0 0 1px #ffffff66; }
+  .hero a:focus-visible, .hero button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 }
 
 @keyframes shimmer { 0% { opacity: 1 } 50% { opacity: .45 } 100% { opacity: 1 } }

@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 import { cx, moneyParts } from "../lib";
 import { Icon, categoryIconName } from "./Icon";
 
@@ -9,8 +10,8 @@ export function Modal({ title, onClose, children, wide }: { title: string; onClo
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/40 p-4 pt-[8vh]" onMouseDown={onClose}>
-      <div className={cx("card w-full p-5", wide ? "max-w-2xl" : "max-w-md")} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
+    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4 pt-[8vh]" onMouseDown={onClose}>
+      <div className={cx("w-full rounded-2xl bg-page p-5", wide ? "max-w-2xl" : "max-w-md")} role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-[15px] font-semibold">{title}</h2>
           <button className="btn btn-ghost !px-2" onClick={onClose} aria-label="Close">✕</button>
@@ -61,7 +62,7 @@ export function Pills<T extends string>({ value, options, onChange }: { value: T
         <button
           key={o.value}
           onClick={() => onChange(o.value)}
-          className={cx("whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition", value === o.value ? "bg-white text-accent shadow-sm" : "text-zinc-500 hover:text-zinc-900")}
+          className={cx("whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition", value === o.value ? "bg-white text-accent" : "text-zinc-500 hover:text-zinc-900")}
         >
           {o.label}
         </button>
@@ -107,12 +108,12 @@ export function LoadMore({ onVisible, loading, hasMore }: { onVisible: () => voi
 }
 
 /** Hero balance: the cents are set smaller, like a bank statement. */
-export function BigMoney({ value, currency, className }: { value: number; currency: string; className?: string }) {
+export function BigMoney({ value, currency, className, centsClass = "text-zinc-400" }: { value: number; currency: string; className?: string; centsClass?: string }) {
   const { main, cents } = moneyParts(value, currency);
   return (
     <span className={cx("tabular-nums tracking-tight", className)}>
       {main}
-      {cents && <span className="text-[0.55em] font-medium text-zinc-400">{cents}</span>}
+      {cents && <span className={cx("text-[0.55em] font-medium", centsClass)}>{cents}</span>}
     </span>
   );
 }
@@ -188,5 +189,17 @@ export function MoneyInput({ value, onChange, onBlur, currency, allowNegative, l
       {currency && <span className={cx("muted shrink-0 font-medium", large ? "text-lg" : "text-xs")}>{currency}</span>}
       {input}
     </div>
+  );
+}
+
+/** A headline number that opens the page behind it. Home's top row is made of these. */
+export function Tile({ to, label, value, note, bad, children }: { to: string; label: string; value?: ReactNode; note: string; bad?: boolean; children?: ReactNode }) {
+  return (
+    <Link to={to} className="card block p-5 transition hover:bg-soft sm:p-6">
+      <div className="flex items-center justify-between gap-3 text-[13px] text-zinc-500">{label}<Icon name="chevronRight" className="h-4 w-4 shrink-0" /></div>
+      {value === undefined ? <Skeleton className="mt-2 h-8 w-32" /> : <div className={cx("mt-1 text-[26px] font-semibold leading-tight tracking-tight tabular-nums", bad && "text-red-600")}>{value}</div>}
+      <p className="muted mt-1 text-[13px]">{note}</p>
+      {children}
+    </Link>
   );
 }

@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { api, qs, type EntriesResponse } from "../api";
 import { Amount } from "../components/EntryList";
 import { Icon } from "../components/Icon";
+import { PlanTabs } from "../components/PageTabs";
 import { CatBadge, Empty, PageSkeleton, Spinner } from "../components/ui";
 import { monthFromUrl, cx, fmtDate, money, monthLabel, todayStr } from "../lib";
 import { isHidden, MASK } from "../privacy";
@@ -65,17 +65,14 @@ export default function CalendarPage() {
   return (
     <div className="space-y-8 sm:space-y-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="flex items-center gap-4">
-          <h1 className="page-title">Calendar</h1>
-          <Link to="/recurring" className="btn"><Icon name="repeat" className="h-4 w-4" />Recurring</Link>
-          <Link to="/reports" className="btn"><Icon name="trend" className="h-4 w-4" />Reports</Link>
-        </div>
+        <h1 className="page-title">Calendar</h1>
         <div className="flex items-center gap-1 rounded-full border border-zinc-200 bg-white p-1">
           <button className="icon-btn !h-8 !w-8" onClick={() => setMonth(data.prev_month)} aria-label="Previous month"><Icon name="chevronLeft" /></button>
           <div className="min-w-36 text-center text-sm font-medium">{monthLabel(month)}</div>
           <button className="icon-btn !h-8 !w-8" onClick={() => setMonth(data.next_month)} aria-label="Next month"><Icon name="chevronRight" /></button>
         </div>
       </div>
+      <PlanTabs />
 
       <section className="card grid grid-cols-2 divide-zinc-100 lg:grid-cols-4 lg:divide-x">
         {[
@@ -115,7 +112,7 @@ export default function CalendarPage() {
                     isSel && "z-10 ring-2 ring-inset ring-accent",
                     future && "opacity-50",
                   )}
-                  style={heat ? { backgroundColor: `rgba(82,102,235,${heat})` } : undefined}
+                  style={heat ? { backgroundColor: `rgba(18,145,143,${heat * 1.4})` } : undefined}
                 >
                   <span className={cx("inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-medium", isToday ? "bg-zinc-900 text-white" : "text-zinc-600")}>{Number(date.slice(8))}</span>
                   {dueByDate.has(date) && (

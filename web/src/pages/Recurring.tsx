@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { Icon } from "../components/Icon";
+import { PlanTabs } from "../components/PageTabs";
 import { Empty, ErrorNote, PageSkeleton } from "../components/ui";
 import { useAction } from "../hooks";
 import { cx, fmtDate, money, todayStr } from "../lib";
@@ -78,6 +79,7 @@ export default function RecurringPage() {
   return (
     <div className="space-y-8 sm:space-y-10">
       <div><h1 className="page-title">Recurring</h1></div>
+      <PlanTabs />
       <ErrorNote error={setHidden.error} />
 
       <section className="card grid grid-cols-2 lg:grid-cols-4 lg:divide-x lg:divide-zinc-100">

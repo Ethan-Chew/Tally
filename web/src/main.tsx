@@ -5,6 +5,7 @@ import { BrowserRouter } from "react-router-dom";
 import { ApiError } from "./api";
 import App from "./App";
 import { applyTheme, watchSystemTheme } from "./theme";
+import "@fontsource-variable/inter";
 import "./index.css";
 
 applyTheme();

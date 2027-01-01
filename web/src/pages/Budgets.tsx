@@ -121,7 +121,7 @@ function CatRow({ name, color, icon, spent, budget, left, cur, open, onToggle, o
           </div>
           {budget !== undefined && (
             <>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full" style={{ width: `${frac * 100}%`, background: over ? "#ef4444" : (color ?? "#5266eb") }} /></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full" style={{ width: `${frac * 100}%`, background: over ? "#ef4444" : (color ?? "var(--color-brand)") }} /></div>
               <div className={cx("mt-1.5 text-xs tabular-nums", over ? "font-medium text-red-600" : "muted")}>
                 {left === undefined || budget === 0 && spent === 0 ? "No budget" : over ? `${f0(-left)} over` : `${f0(left)} left`}
               </div>
@@ -303,12 +303,12 @@ export default function Budgets() {
           <div className="h-56 px-3 py-4">
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={series} margin={{ top: 8, right: 16, left: 8, bottom: 0 }}>
-                <defs><linearGradient id="pace" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#5266eb" stopOpacity={0.14} /><stop offset="100%" stopColor="#5266eb" stopOpacity={0} /></linearGradient></defs>
+                <defs><linearGradient id="pace" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--color-brand)" stopOpacity={0.14} /><stop offset="100%" stopColor="var(--color-brand)" stopOpacity={0} /></linearGradient></defs>
                 <CartesianGrid vertical={false} stroke="var(--chart-grid)" />
                 <XAxis dataKey="day" tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} interval={Math.ceil(series.length / 8) - 1} />
                 <YAxis tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} width={44} domain={[0, Math.max(total, b.actual_spending) * 1.05]} tickFormatter={axisNum} />
                 <Tooltip formatter={(v, n) => [money(Number(v), cur), n === "pace" ? "Even pace" : "Spent"]} labelFormatter={(_, p) => (p?.[0]?.payload?.date ? fmtDate(p[0].payload.date) : "")} contentStyle={{ borderRadius: 10, fontSize: 12, border: "1px solid var(--chart-line)", boxShadow: "none", background: "var(--color-white)", color: "var(--color-zinc-900)" }} />
-                <Area type="stepAfter" dataKey="spent" stroke="#5266eb" strokeWidth={2} fill="url(#pace)" connectNulls={false} dot={false} />
+                <Area type="stepAfter" dataKey="spent" stroke="var(--color-brand)" strokeWidth={2} fill="url(#pace)" connectNulls={false} dot={false} />
                 <Line type="linear" dataKey="pace" stroke="var(--chart-axis)" strokeWidth={1.5} strokeDasharray="5 5" dot={false} />
               </ComposedChart>
             </ResponsiveContainer>
@@ -336,7 +336,7 @@ export default function Budgets() {
                 <YAxis tick={{ fontSize: 11, fill: "var(--chart-axis)" }} axisLine={false} tickLine={false} width={44} tickFormatter={axisNum} />
                 <Tooltip cursor={{ fill: "var(--color-zinc-50)" }} formatter={(v, n) => [money(Number(v), cur), n === "budgeted" ? "Budget" : "Spent"]} contentStyle={{ borderRadius: 10, fontSize: 12, border: "1px solid var(--chart-line)", boxShadow: "none", background: "var(--color-white)", color: "var(--color-zinc-900)" }} />
                 <Bar dataKey="budgeted" fill="var(--color-tint-strong)" radius={[4, 4, 0, 0]} maxBarSize={18} />
-                <Bar dataKey="spent" fill="#5266eb" radius={[4, 4, 0, 0]} maxBarSize={18} />
+                <Bar dataKey="spent" fill="var(--color-brand)" radius={[4, 4, 0, 0]} maxBarSize={18} />
               </BarChart>
             </ResponsiveContainer>
           </div>

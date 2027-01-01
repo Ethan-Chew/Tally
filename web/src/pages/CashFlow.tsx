@@ -4,7 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { ResponsiveContainer, Sankey, Tooltip } from "recharts";
 import { api, qs } from "../api";
 import { CatBadge, Empty, PageSkeleton, Pills } from "../components/ui";
-import { ReportTabs } from "../components/ReportTabs";
+import { ReportTabs } from "../components/PageTabs";
 import { cx, fmtDate, money } from "../lib";
 import { bounds, type Range } from "../ranges";
 
@@ -37,7 +37,7 @@ function build(d: Resp) {
   const { income, expenses, net } = d.totals;
   if (net < 0) sources.push({ id: "deficit", name: "From savings", color: GREY, icon: null, amount: -net });
   if (net > 0) dests.push({ id: "saved", name: "Saved", color: "#10b981", icon: null, amount: net });
-  const middle: Node = { id: "flow", name: "Cash flow", color: "#5266eb", icon: null, amount: Math.max(income, expenses) };
+  const middle: Node = { id: "flow", name: "Cash flow", color: "#12918f", icon: null, amount: Math.max(income, expenses) };
   const nodes = [...sources, middle, ...dests];
   const mid = sources.length;
   const links = [
