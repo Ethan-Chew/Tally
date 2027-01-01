@@ -8,6 +8,7 @@ import { useAccounts } from "../hooks";
 import { TransactionModal, TransferModal } from "../components/EntryForms";
 import { Icon } from "../components/Icon";
 import { SafeToSpend } from "../components/SafeToSpend";
+import { TidyUp } from "../components/TidyUp";
 import { RatesNotice } from "../components/RatesNotice";
 import { BigMoney, CatBadge, Dot, Empty, PageSkeleton, Pills, Progress, Skeleton } from "../components/ui";
 import { currentMonth, cx, fmtDate, money, monthLabel, TYPE_ICONS, TYPE_LABELS } from "../lib";
@@ -113,7 +114,10 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <SafeToSpend />
+      <div className="space-y-4">
+        <SafeToSpend />
+        <TidyUp />
+      </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         <section className="card lg:col-span-3">

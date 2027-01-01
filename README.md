@@ -65,6 +65,8 @@ There is **no login**: the app acts as the first user/family in your database, s
 | **Forecast** | **Safe to spend** (also on Home): the lowest your money gets before your next payday, with known bills paid and a buffer of your choice kept aside. Below it, a 30/60/90-day projection with the bills, income, regular transfers and future-dated transactions behind it. Starts from cash accounts less what is owed on cards (untick any account) and takes off your usual everyday spending. Overdue bills are flagged and still counted. |
 | **Reports** | Three tabs. **Cash Flow:** income vs. spending as a Sankey diagram (income sources, the spending groups or categories they fed, and what was saved), with savings rate and a comparison with the previous period; a list view on phones. **Spending** and **Income:** by category, merchant or tag, as a donut with a legend or as a month-by-month stacked chart, a transaction list that follows the slice you click, a summary card and *Download CSV*. |
 | **Suggestions** | The transaction form offers the category used for the same description before, CSV import can fill uncategorized rows the same way, and Transactions has a *Needs review* shortcut. |
+| **Rules** | "When the description contains GRAB, use this category, merchant and tags." Rules run on CSV imports and new transactions, and can be applied to past ones after a preview. They only fill in blanks; a category in the CSV comes first, then rules, then suggestions from history. |
+| **Review** | Home counts transactions without a category and possible duplicates. Go through them one card at a time: swipe (or use the arrow keys) to accept the suggestion or skip, pick another category, and turn the choice into a rule. Nothing is deleted unless you press Delete. |
 | **Import** | Upload (or paste) a bank CSV, match columns, preview, import. See below. |
 | **Privacy** | The eye button (sidebar on desktop, top bar on phones) hides every amount in the app, including charts, the calendar and editable budget fields. The choice is remembered in the browser. |
 | **Home** | Net-worth chart (7D-All), assets vs. liabilities, cash flow, spending by category, budget progress, recent activity. |
@@ -110,11 +112,12 @@ server/src/
   db/           client.ts (connection), schema.ts (the tables, as Drizzle definitions)
   routes/       one file per area of the API (accounts, entries, budgets, ...): request in, response out
   services/     what routes share: balances (recompute), ledger (the transactions that count), fx (currency conversion),
-                recurring, forecast, rates, settings, suggest, accounts, entries, categories
-  lib/          no database: csv parsing, recurring-bill detection, forecast, dates, validation helpers
+                recurring, forecast, rates, rules, review, settings, suggest, accounts, entries, categories
+  lib/          no database: csv parsing, recurring-bill detection, forecast, rules, dates, validation helpers
 web/src/        App.tsx, pages/*, components/*, ranges.ts (date ranges)
-tests/          csv.test.ts, recurring.test.ts (unit tests: `npm test`),
-                api.itest.mjs, import.itest.mjs (API integration tests; run against a COPY of your DB)
+tests/          *.test.ts (unit tests: `npm test`),
+                api.itest.mjs, import.itest.mjs (API integration tests; run against a COPY of your DB),
+                forecast.itest.mjs, review.itest.mjs (the same, but the demo data will do)
 scripts/        db/* (backup and restore), demo-seed.mts, screenshots.mjs (made-up data and the README screenshots)
 deploy/       compose.pi.yml, core-postgres.yml, update.sh (see docs/SELF-HOSTING.md)
 docs/         DATABASE.md, SELF-HOSTING.md

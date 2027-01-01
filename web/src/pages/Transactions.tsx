@@ -84,6 +84,7 @@ export default function Transactions() {
               {filterCount > 0 && <button className="btn btn-ghost sm:col-span-2 lg:col-span-3" onClick={() => setF({ ...EMPTY, q: f.q })}>Clear filters</button>}
             </div>
           )}
+          {f.category_id === "none" && list.total > 0 && <Link to="/review" className="inline-block text-[13px] font-medium text-accent hover:underline">Go through them one by one</Link>}
           {selected.size > 0 && (
             <div className="flex flex-wrap items-center gap-3 rounded-xl bg-tint px-4 py-3 text-[13px]">
               <span className="font-medium text-accent">{selected.size} selected</span>

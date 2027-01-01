@@ -1,5 +1,5 @@
 import { and, eq, inArray, or } from "drizzle-orm";
-import type { Db } from "../db/client.js";
+import { stamps, type Db } from "../db/client.js";
 import * as s from "../db/schema.js";
 import { HttpError } from "../lib/util.js";
 import { recomputeAccount } from "./balances.js";
@@ -43,4 +43,21 @@ export async function deleteEntries(tx: Db, familyId: string, ids: string[]) {
     if (rowIds.length) await tx.delete(table).where(inArray(table.id, rowIds));
   }
   for (const accountId of new Set(entries.map((x) => x.account_id))) await recomputeAccount(tx, accountId);
+}
+
+/** The merchant to file under: by id, or by name (created when it is new). */
+export async function resolveMerchant(tx: Db, familyId: string, id?: string | null, name?: string | null) {
+  if (id) return id;
+  if (!name) return null;
+  const known = await tx.select({ id: s.merchants.id, name: s.merchants.name }).from(s.merchants).where(eq(s.merchants.family_id, familyId));
+  const found = known.find((x) => x.name.toLowerCase() === name.toLowerCase());
+  if (found) return found.id;
+  const [created] = await tx.insert(s.merchants).values({ family_id: familyId, name, color: "#e99537", ...stamps() }).returning({ id: s.merchants.id });
+  return created!.id;
+}
+
+export async function setTags(tx: Db, transactionId: string, tagIds: string[]) {
+  const g = s.taggings;
+  await tx.delete(g).where(and(eq(g.taggable_type, "Account::Transaction"), eq(g.taggable_id, transactionId)));
+  if (tagIds.length) await tx.insert(g).values(tagIds.map((tag_id) => ({ tag_id, taggable_type: "Account::Transaction", taggable_id: transactionId, ...stamps() })));
 }

@@ -22,7 +22,9 @@ const loaders = {
   "/reports/income": () => import("./pages/Reports"),
   "/recurring": () => import("./pages/Recurring"),
   "/forecast": () => import("./pages/Forecast"),
+  "/review": () => import("./pages/Review"),
   "/settings": () => import("./pages/Settings"),
+  "/settings/rules": () => import("./pages/Rules"),
   "/settings/import": () => import("./pages/Import"),
   "/settings/categories": () => import("./pages/Manage"),
 } as const;

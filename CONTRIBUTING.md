@@ -43,7 +43,12 @@ npm run typecheck
 npm test
 ```
 
-`tests/api.itest.mjs` and `tests/import.itest.mjs` exercise the API and **write to the database**. Only run them against a copy (`createdb -T <db> maybe_test`), never your real data.
+`tests/api.itest.mjs` and `tests/import.itest.mjs` exercise the API and **write to the database**. Only run them against a copy (`createdb -T <db> maybe_test`), never your real data. `tests/forecast.itest.mjs` and `tests/review.itest.mjs` also write, and run on the demo data:
+
+```bash
+API_URL=http://localhost:3003 node tests/forecast.itest.mjs
+API_URL=http://localhost:3003 node tests/review.itest.mjs
+```
 
 ## Screenshots
 

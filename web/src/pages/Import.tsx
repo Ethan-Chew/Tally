@@ -9,7 +9,7 @@ import { cx, fmtDate, money } from "../lib";
 
 interface Described { delimiter: string; headers: string[]; row_count: number; sample: string[][]; suggested_mapping: Record<string, string> }
 interface Preview {
-  account: string; currency: string; total_rows: number; valid: number; to_import: number; suggested: number; duplicates: number; imported: number;
+  account: string; currency: string; total_rows: number; valid: number; to_import: number; suggested: number; ruled: number; duplicates: number; imported: number;
   errors: { line: number; message: string }[]; error_count: number; unknown_categories: string[];
   preview: { date: string; name: string; amount: number; category: string }[]; income: number; expense: number;
 }
@@ -204,6 +204,7 @@ export default function Import() {
                     </ul>
                   </div>
                 )}
+                {preview.ruled > 0 && <p className="muted text-sm">{preview.ruled} row{preview.ruled === 1 ? "" : "s"} will be filled in by your rules.</p>}
                 {suggestCats && preview.suggested > 0 && <p className="muted text-sm">{preview.suggested} row{preview.suggested === 1 ? "" : "s"} will be categorized from similar past transactions.</p>}
                 {preview.unknown_categories.length > 0 && (
                   <p className="muted text-sm">{createCats ? "New categories to create" : "Not matched, left uncategorized"}: {preview.unknown_categories.join(", ")}</p>

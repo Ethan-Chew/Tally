@@ -64,5 +64,10 @@ export interface Forecast {
   payday: { date: string; name: string } | null; everyday_per_day: number; series: { date: string; balance: number }[]; events: ForecastEvent[];
   accounts: { id: string; name: string; type: string; included: boolean; balance: number }[]; ignored: { key: string; name: string }[];
 }
+export interface Rule { id: string; text: string; category_id: string | null; merchant_id: string | null; tag_ids: string[] }
+export interface RuleMatch { id: string; date: string; name: string; amount: number; currency: string; account_name: string | null }
+export interface ReviewEntry { id: string; date: string; name: string; amount: number; currency: string; account_name: string | null; category_name: string | null; merchant_name: string | null }
+export type ReviewItem = { key: string; entry: ReviewEntry } & ({ type: "duplicate"; other: ReviewEntry } | { type: "category"; suggested_id: string | null; by_rule: boolean; rule_text: string });
+export interface Review { uncategorized: number; duplicates: number; items: ReviewItem[] }
 export interface Rates { enabled: boolean; home: string; checked_at: string | null; currencies: { currency: string; latest: string | null; error: string | null }[]; missing: string[] }
 export interface Me { id: string; email: string; first_name: string | null; last_name: string | null; default_period: string; currency: string; family_name: string | null }

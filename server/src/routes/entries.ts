@@ -7,8 +7,10 @@ import * as s from "../db/schema.js";
 import { HttpError, isoDate, parse, uuid } from "../lib/util.js";
 import { ownedAccount } from "../services/accounts.js";
 import { recomputeAccount } from "../services/balances.js";
-import { deleteEntries } from "../services/entries.js";
+import { deleteEntries, resolveMerchant, setTags } from "../services/entries.js";
 import { loadFx } from "../services/fx.js";
+import { fillBlanks } from "../lib/rules.js";
+import { loadRules } from "../services/rules.js";
 
 /**
  * Entries are the original app's `account_entries` rows, a delegated type over
@@ -85,22 +87,6 @@ function listFilter(familyId: string, f: z.infer<typeof listQuery>): SQL | undef
   );
 }
 
-async function resolveMerchant(tx: Db, familyId: string, id?: string | null, name?: string | null) {
-  if (id) return id;
-  if (!name) return null;
-  const known = await tx.select({ id: m.id, name: m.name }).from(m).where(eq(m.family_id, familyId));
-  const found = known.find((x) => x.name.toLowerCase() === name.toLowerCase());
-  if (found) return found.id;
-  const [created] = await tx.insert(m).values({ family_id: familyId, name, color: "#e99537", ...stamps() }).returning({ id: m.id });
-  return created!.id;
-}
-
-async function setTags(tx: Db, transactionId: string, tagIds: string[]) {
-  const g = s.taggings;
-  await tx.delete(g).where(and(eq(g.taggable_type, "Account::Transaction"), eq(g.taggable_id, transactionId)));
-  if (tagIds.length) await tx.insert(g).values(tagIds.map((tag_id) => ({ tag_id, taggable_type: "Account::Transaction", taggable_id: transactionId, ...stamps() })));
-}
-
 export async function entryRoutes(app: FastifyInstance) {
   app.get("/api/entries", async (req) => {
     const f = parse(listQuery, req.query);
@@ -148,14 +134,16 @@ export async function entryRoutes(app: FastifyInstance) {
   app.post("/api/entries", async (req) => {
     const b = parse(z.object(txFields), req.body);
     const acct = await ownedAccount(req.user.familyId, b.account_id);
+    const rules = await loadRules(req.user.familyId);
     return db.transaction(async (tx) => {
-      const merchantId = await resolveMerchant(tx, req.user.familyId, b.merchant_id, b.merchant_name);
-      const [txn] = await tx.insert(t).values({ category_id: b.category_id ?? null, merchant_id: merchantId, ...stamps() }).returning({ id: t.id });
+      const given = { category_id: b.category_id ?? null, merchant_id: await resolveMerchant(tx, req.user.familyId, b.merchant_id, b.merchant_name), tag_ids: b.tag_ids ?? [] };
+      const { tag_ids, ...fields } = { ...given, ...fillBlanks(rules, b.name, given) };
+      const [txn] = await tx.insert(t).values({ ...fields, ...stamps() }).returning({ id: t.id });
       const [entry] = await tx
         .insert(e)
         .values({ account_id: b.account_id, entryable_type: "Account::Transaction", entryable_id: txn!.id, amount: b.type === "expense" ? b.amount : -b.amount, currency: acct.currency, date: b.date, name: b.name, notes: b.notes ?? null, excluded: b.excluded ?? false, ...stamps() })
         .returning({ id: e.id });
-      if (b.tag_ids?.length) await setTags(tx, txn!.id, b.tag_ids);
+      if (tag_ids.length) await setTags(tx, txn!.id, tag_ids);
       await recomputeAccount(tx, b.account_id);
       return { id: entry!.id };
     });

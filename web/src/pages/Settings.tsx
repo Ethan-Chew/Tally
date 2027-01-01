@@ -107,6 +107,8 @@ export default function Settings() {
         <div className="divide-y divide-zinc-100">
           <LinkRow to="/settings/import" icon="upload" title="Import transactions (CSV)" />
           <LinkRow to="/settings/categories" icon="categories" title="Categories, merchants & tags" />
+          <LinkRow to="/settings/rules" icon="filter" title="Rules" />
+          <LinkRow to="/review" icon="edit" title="Review transactions" />
         </div>
       </section>
 

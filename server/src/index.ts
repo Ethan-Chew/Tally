@@ -23,6 +23,8 @@ import { cashflowRoutes } from "./routes/cashflow.js";
 import { suggestRoutes } from "./routes/suggest.js";
 import { reportRoutes } from "./routes/reports.js";
 import { forecastRoutes } from "./routes/forecast.js";
+import { ruleRoutes } from "./routes/rules.js";
+import { reviewRoutes } from "./routes/review.js";
 import { rateRoutes } from "./routes/rates.js";
 import { scheduleRates } from "./services/rates.js";
 
@@ -52,7 +54,7 @@ app.setErrorHandler((err: any, _req, reply) => {
 
 registerOwner(app);
 app.get("/api/health", async () => ({ ok: true }));
-for (const r of [accountRoutes, entryRoutes, transferRoutes, taxonomyRoutes, budgetRoutes, dashboardRoutes, calendarRoutes, meRoutes, importRoutes, systemRoutes, recurringRoutes, cashflowRoutes, suggestRoutes, reportRoutes, rateRoutes, forecastRoutes]) await app.register(r);
+for (const r of [accountRoutes, entryRoutes, transferRoutes, taxonomyRoutes, budgetRoutes, dashboardRoutes, calendarRoutes, meRoutes, importRoutes, systemRoutes, recurringRoutes, cashflowRoutes, suggestRoutes, reportRoutes, rateRoutes, forecastRoutes, ruleRoutes, reviewRoutes]) await app.register(r);
 
 // In production, serve the built SPA
 const webDist = resolve(dirname(fileURLToPath(import.meta.url)), "../../web/dist");
