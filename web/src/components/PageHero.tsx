@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link, NavLink } from "react-router-dom";
 import { cx } from "../lib";
+import { useGlide } from "../motion";
 import { Hero } from "./Hero";
 import { Icon } from "./Icon";
 
@@ -52,7 +53,7 @@ export function PageHero({ label, back, value, title, chips = [], facts = [], ch
           {!row && buttons}
           </div>}
         </div>
-        {chart && <div className="mt-4 h-36 sm:h-44">{chart}</div>}
+        {chart && <div className="wipe mt-4 h-36 sm:h-44">{chart}</div>}
         {row && (controls || actions) && (
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             {controls}
@@ -65,7 +66,8 @@ export function PageHero({ label, back, value, title, chips = [], facts = [], ch
 }
 
 export function HeroPills<T extends string>({ value, options, onChange }: { value: T; options: readonly { value: T; label: string }[]; onChange: (v: T) => void }) {
-  return <div className="hero-pills">{options.map((o) => <button type="button" key={o.value} aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={cx("hero-pill", value === o.value && "hero-pill-on")}>{o.label}</button>)}</div>;
+  const ref = useGlide<HTMLDivElement>();
+  return <div ref={ref} className="hero-pills">{options.map((o) => <button type="button" key={o.value} aria-pressed={value === o.value} onClick={() => onChange(o.value)} className={cx("hero-pill", value === o.value && "hero-pill-on")}>{o.label}</button>)}</div>;
 }
 
 export function HeroSelect<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly { value: T; label: string }[]; onChange: (v: T) => void }) {
@@ -84,7 +86,8 @@ export function MonthNav({ label, onPrev, onNext }: { label: string; onPrev: () 
 }
 
 function Tabs({ label, tabs }: { label: string; tabs: { to: string; label: string; end?: boolean }[] }) {
-  return <nav className="hero-pills" aria-label={label}>{tabs.map((t) => <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cx("hero-pill", isActive && "hero-pill-on")}>{t.label}</NavLink>)}</nav>;
+  const ref = useGlide<HTMLElement>(label);
+  return <nav ref={ref} className="hero-pills" aria-label={label}>{tabs.map((t) => <NavLink key={t.to} to={t.to} end={t.end} className={({ isActive }) => cx("hero-pill", isActive && "hero-pill-on")}>{t.label}</NavLink>)}</nav>;
 }
 /** The three views of the Reports area. */
 export const ReportTabs = () => <Tabs label="Reports" tabs={[{ to: "/cashflow", label: "Cash flow" }, { to: "/reports", label: "Spending", end: true }, { to: "/reports/income", label: "Income" }]} />;

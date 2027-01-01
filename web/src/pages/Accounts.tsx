@@ -59,7 +59,7 @@ function Group({ type, list, currency }: { type: string; list: Account[]; curren
           )}
         </span>
       </button>
-      {open && <div className="rows">{list.map((a) => <AccountRow key={a.id} a={a} currency={currency} />)}</div>}
+      {open && <div className="rows reveal">{list.map((a) => <AccountRow key={a.id} a={a} currency={currency} />)}</div>}
     </section>
   );
 }
@@ -72,7 +72,7 @@ function Mix({ groups, currency }: { groups: { t: string; list: Account[] }[]; c
   if (!all) return null;
   return (
     <div className="my-3 w-full">
-      <div className="flex h-3 gap-1">{parts.map((p, i) => <div key={p.t} className="min-w-1 rounded-full" style={{ flexGrow: p.total / all, flexBasis: 0, background: SHADES[i] }} />)}</div>
+      <div className="wipe flex h-3 gap-1">{parts.map((p, i) => <div key={p.t} className="min-w-1 rounded-full" style={{ flexGrow: p.total / all, flexBasis: 0, background: SHADES[i] }} />)}</div>
       <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-[13px]">
         {parts.map((p, i) => <li key={p.t} className="flex items-center gap-2"><span className="h-2.5 w-2.5 rounded-full" style={{ background: SHADES[i] }} />{TYPE_LABELS[p.t] ?? p.t}<span className="hero-muted tabular-nums">{money(p.total, currency, { maximumFractionDigits: 0 })} · {Math.round((p.total / all) * 100)}%</span></li>)}
       </ul>

@@ -79,7 +79,7 @@ export default function CashFlowPage() {
               <span className="muted text-xs tabular-nums">{total ? Math.round((n.amount / total) * 100) : 0}%</span>
               <span className="w-24 text-right font-semibold tabular-nums">{money(n.amount, cur, { maximumFractionDigits: 0 })}</span>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full" style={{ width: `${total ? (n.amount / total) * 100 : 0}%`, background: n.color }} /></div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="bar h-full rounded-full" style={{ width: `${total ? (n.amount / total) * 100 : 0}%`, background: n.color }} /></div>
           </li>
         ))}
       </ul>

@@ -11,6 +11,7 @@ import { SafeToSpend } from "../components/SafeToSpend";
 import { TidyUp } from "../components/TidyUp";
 import { RatesNotice } from "../components/RatesNotice";
 import { BigMoney, Dot, Empty, PageSkeleton, Progress, Row, Tile, TIP } from "../components/ui";
+import { useGlide } from "../motion";
 import { currentMonth, cx, fmtDate, money, monthLabel, TYPE_ICONS, TYPE_LABELS } from "../lib";
 
 const PERIODS = [
@@ -37,6 +38,7 @@ function Panel({ title, sub, to, link, className, children }: { title: string; s
 
 export default function Dashboard() {
   const [period, setPeriod] = useState("30d");
+  const periods = useGlide<HTMLDivElement>();
   const [modal, setModal] = useState<"txn" | "transfer" | null>(null);
   const qc = useQueryClient();
   const fetchPeriod = (p: string) => api<Dash>(`/api/dashboard${qs({ period: p })}`);
@@ -67,7 +69,7 @@ export default function Dashboard() {
   const slices = [...top.map((c) => ({ id: c.category_id ?? "none", name: c.name, amount: c.amount })), ...(rest > 0.005 ? [{ id: "other", name: "Other", amount: rest }] : [])];
 
   return (
-    <div className="space-y-4">
+    <div className="enter space-y-4">
       <Hero>
         <div className={cx("pt-6 transition-opacity md:pt-8", switching && "opacity-60")}>
           <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-5">
@@ -91,7 +93,7 @@ export default function Dashboard() {
               ))}
             </dl>
           </div>
-          <div className="mt-4 h-36 sm:h-44">
+          <div key={d.period} className="wipe mt-4 h-36 sm:h-44">
             {d.series.length > 1 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={d.series} margin={{ top: 8, right: 4, left: 4, bottom: 0 }}>
@@ -104,7 +106,7 @@ export default function Dashboard() {
             ) : <p className="hero-muted pt-12 text-center text-sm">Not enough history yet.</p>}
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-            <div className="hero-pills">
+            <div ref={periods} className="hero-pills">
               {PERIODS.map((p) => <button key={p.value} aria-pressed={period === p.value} onClick={() => setPeriod(p.value)} className={cx("hero-pill", period === p.value && "hero-pill-on")}>{p.label}</button>)}
             </div>
             <div className="flex items-center gap-2 max-md:hidden">

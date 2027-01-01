@@ -99,12 +99,12 @@ body {
   .stat { @apply text-[22px] font-semibold tabular-nums tracking-tight text-zinc-900; }
 
   /* controls */
-  .btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-soft px-4 text-[13px] font-medium text-zinc-800 transition hover:bg-tint-strong disabled:opacity-50; }
+  .btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full bg-soft px-4 text-[13px] font-medium text-zinc-800 transition hover:bg-tint-strong active:scale-[0.97] disabled:opacity-50; }
   .btn-primary { @apply bg-accent text-white hover:opacity-90; }
   .dark .btn-primary { color: #161616; }
   .btn-danger { @apply bg-red-50 text-red-600 hover:bg-red-100; }
   .btn-ghost { @apply bg-transparent hover:bg-soft; }
-  .icon-btn { @apply inline-flex h-9 w-9 items-center justify-center rounded-full bg-soft text-zinc-600 transition hover:bg-tint-strong hover:text-accent; }
+  .icon-btn { @apply inline-flex h-9 w-9 items-center justify-center rounded-full bg-soft text-zinc-600 transition hover:bg-tint-strong hover:text-accent active:scale-95; }
   .icon-circle { @apply flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-tint text-accent; }
   .icon-circle > svg { width: 1rem; height: 1rem; }
   .chip { @apply inline-flex items-center gap-1.5 rounded-full bg-tint px-3 py-1 text-xs font-medium text-accent; }
@@ -125,11 +125,11 @@ body {
   /* the gradient header: the one loud thing on a page, coloured by the --hero-* variables above */
   .hero { color: var(--hero-ink); background: var(--hero-bg); }
   .hero-muted { color: var(--hero-muted); }
-  .hero-btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition; border-color: var(--hero-border); color: var(--hero-ink); }
+  .hero-btn { @apply inline-flex h-9 items-center justify-center gap-2 whitespace-nowrap rounded-full border px-4 text-[13px] font-medium transition active:scale-[0.97]; border-color: var(--hero-border); color: var(--hero-ink); }
   .hero-btn:hover { background-color: var(--hero-fill-on); }
   .hero-btn-main { border-color: transparent; background: var(--hero-main); color: var(--hero-main-ink); }
   .hero-btn-main:hover { background: var(--hero-main-hover); }
-  .hero-icon { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition; border-color: var(--hero-border-icon); color: var(--hero-ink); }
+  .hero-icon { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border transition active:scale-95; border-color: var(--hero-border-icon); color: var(--hero-ink); }
   .hero-icon:hover { background: var(--hero-fill-on); }
   .hero-chip { @apply inline-block rounded-full px-2.5 py-1 text-xs font-medium tabular-nums; background: var(--hero-fill-on); }
   .hero-select { @apply appearance-none pr-9; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1rem; }
@@ -142,11 +142,60 @@ body {
   .hero-input:hover { text-decoration-color: var(--hero-ink); }
   .hero-input:focus { text-decoration: none; box-shadow: 0 2px 0 var(--hero-ink); }
   .hero-select option { background: var(--color-page); color: var(--color-zinc-900); }
-  .hero-pills { @apply inline-flex rounded-full p-1; background: var(--hero-fill); }
+  .hero-pills { @apply relative inline-flex rounded-full p-1; background: var(--hero-fill); }
   .hero-pill { @apply whitespace-nowrap rounded-full px-3.5 py-1.5 text-[13px] font-medium transition; color: var(--hero-pill); }
   .hero-pill:hover { color: var(--hero-ink); }
-  .hero-pill-on { background: var(--hero-fill-on); color: var(--hero-ink); box-shadow: inset 0 0 0 1px var(--hero-border-on); }
+  .hero-pill-on { color: var(--hero-ink); }
+  /* the highlight of the chosen tab is a layer of its own, so that it can slide (motion.ts) */
+  .hero-pill, .pill-on { position: relative; z-index: 0; }
+  .hero-pill-on::before, .pill-on::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 9999px; }
+  .hero-pill-on::before { background: var(--hero-fill-on); box-shadow: inset 0 0 0 1px var(--hero-border-on); }
+  .pill-on::before { background: var(--pill, var(--color-white)); }
   .hero a:focus-visible, .hero button:focus-visible, .hero select:focus-visible { outline: 2px solid var(--hero-ink); outline-offset: 2px; }
+}
+
+/* Movement. Short, and only to show where things come from. Nothing is held after it ends: a held transform would trap the pop-ups inside. */
+:root { --ease: cubic-bezier(0.22, 0.8, 0.24, 1); }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fade { from { opacity: 0; } }
+@keyframes dim { from { background-color: transparent; } }
+@keyframes undim { to { background-color: transparent; } }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes wipe { from { clip-path: inset(-20px 100% -20px -20px); } to { clip-path: inset(-20px); } }
+@keyframes open { from { height: 0; opacity: 0; overflow: clip; } to { height: auto; overflow: clip; } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+@keyframes sheet-down { to { transform: translateY(100%); } }
+@keyframes sheet-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } }
+@keyframes sheet-away { to { opacity: 0; transform: translateY(8px) scale(0.98); } }
+
+/* a page: its header, then its cards one after the other */
+.hero-slot > * { animation: rise 320ms var(--ease) backwards; }
+:is(.page, .enter) > :not(.sheet, .page) { animation: rise 360ms var(--ease) backwards; }
+:is(.page, .enter) > :nth-child(2) { animation-delay: 40ms; }
+:is(.page, .enter) > :nth-child(3) { animation-delay: 80ms; }
+:is(.page, .enter) > :nth-child(n + 4) { animation-delay: 120ms; }
+/* a chart draws from left to right, a bar fills up */
+.wipe { animation: wipe 700ms var(--ease) backwards; }
+.bar { transform-origin: left; animation: grow 600ms var(--ease) backwards; transition: width 400ms var(--ease); }
+/* something that unfolds: its height too, where the browser can */
+.reveal { animation: rise 220ms var(--ease) backwards; }
+@supports (interpolate-size: allow-keywords) {
+  .reveal { interpolate-size: allow-keywords; animation: open 260ms var(--ease) backwards; }
+  .sheet .reveal { animation: fade 220ms backwards; } /* the pop-up itself changes height */
+}
+/* pop-ups: up from the bottom on a phone, a small step forward on a larger screen */
+.sheet { animation: dim 180ms backwards; } /* only the backdrop fades: the pop-up stays solid */
+.sheet > * { animation: sheet-up 340ms var(--ease) backwards; }
+.sheet-out { pointer-events: none; animation: undim 200ms forwards; }
+.sheet-out > * { animation: sheet-down 200ms ease-in forwards; }
+.sheet-out > * * { animation: none !important; }
+@media (width >= 40rem) {
+  .sheet > * { animation: sheet-in 240ms var(--ease) backwards; }
+  .sheet-out > * { animation: sheet-away 160ms ease-in forwards; }
+}
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: 260ms; }
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after, ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; transition: none !important; }
 }
 
 @keyframes shimmer { 0% { opacity: 1 } 50% { opacity: .45 } 100% { opacity: 1 } }

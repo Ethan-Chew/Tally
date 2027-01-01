@@ -79,7 +79,7 @@ export default function Transactions() {
             </button>
           </div>
           {filtersOpen && (
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="reveal grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <select className="input" aria-label="Account" value={f.account_id} onChange={(e) => set("account_id")(e.target.value)}><option value="">All accounts</option>{accounts.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select>
               <select className="input" aria-label="Category" value={f.category_id} onChange={(e) => set("category_id")(e.target.value)}><option value="">All categories</option><option value="none">Uncategorized</option>{categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}</select>
               <select className="input" aria-label="Type" value={f.type} onChange={(e) => set("type")(e.target.value)}><option value="">Income & expenses</option><option value="expense">Expenses</option><option value="income">Income</option><option value="transfer">Transfers</option></select>

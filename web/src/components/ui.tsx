@@ -1,6 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { cx, moneyParts } from "../lib";
+import { useGlide } from "../motion";
 import { Icon, categoryIconName, specificIconName } from "./Icon";
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
@@ -31,19 +32,21 @@ export function Progress({ value, max, over }: { value: number; max: number; ove
   const isOver = over ?? (max > 0 && value > max);
   return (
     <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-100">
-      <div className={cx("h-full rounded-full", isOver ? "bg-red-500" : "bg-accent")} style={{ width: `${pct}%` }} />
+      <div className={cx("bar h-full rounded-full", isOver ? "bg-red-500" : "bg-accent")} style={{ width: `${pct}%` }} />
     </div>
   );
 }
 
 export function Pills<T extends string>({ value, options, onChange }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
+  const ref = useGlide<HTMLDivElement>();
   return (
-    <div className="inline-flex rounded-full bg-soft p-1">
+    <div ref={ref} className="relative inline-flex rounded-full bg-soft p-1">
       {options.map((o) => (
         <button type="button"
           key={o.value}
+          aria-pressed={value === o.value}
           onClick={() => onChange(o.value)}
-          className={cx("whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition", value === o.value ? "bg-white text-accent" : "text-zinc-500 hover:text-zinc-900")}
+          className={cx("whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-medium transition", value === o.value ? "pill-on text-accent" : "text-zinc-500 hover:text-zinc-900")}
         >
           {o.label}
         </button>

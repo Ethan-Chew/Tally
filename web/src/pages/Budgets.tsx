@@ -112,7 +112,7 @@ function CatRow({ name, color, icon, spent, budget, left, cur, open, onToggle, o
           </div>
           {budget !== undefined && (
             <>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="h-full rounded-full" style={{ width: `${frac * 100}%`, background: over ? "#ef4444" : color }} /></div>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-100"><div className="bar h-full rounded-full" style={{ width: `${frac * 100}%`, background: over ? "#ef4444" : color }} /></div>
               <div className={cx("mt-1.5 text-xs tabular-nums", over ? "font-medium text-red-600" : "muted")}>
                 {left === undefined || budget === 0 && spent === 0 ? "No budget" : over ? `${f0(-left)} over` : `${f0(left)} left`}
               </div>
@@ -121,7 +121,7 @@ function CatRow({ name, color, icon, spent, budget, left, cur, open, onToggle, o
         </div>
         <Icon name="chevronDown" className={cx("h-4 w-4 shrink-0 text-zinc-400 transition", open && "rotate-180")} />
       </div>
-      {open && children}
+      {open && <div className="reveal">{children}</div>}
     </li>
   );
 }

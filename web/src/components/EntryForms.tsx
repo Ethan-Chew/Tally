@@ -54,7 +54,7 @@ export function CategoryPicker({ type, value, suggestedId, onChange }: { type: "
           </button>
         )}
       </div>
-      {all && other.length > 0 && <><p className="muted mb-1 mt-3 text-xs">{type === "expense" ? "Income categories" : "Expense categories, for refunds"}</p><div className="grid grid-cols-4 gap-1">{other.map(item)}</div></>}
+      {all && other.length > 0 && <div className="reveal"><p className="muted mb-1 mt-3 text-xs">{type === "expense" ? "Income categories" : "Expense categories, for refunds"}</p><div className="grid grid-cols-4 gap-1">{other.map(item)}</div></div>}
     </div>
   );
 }
@@ -240,7 +240,7 @@ function EntrySheet({ start, entry, accountId: startAccount, onClose }: { start:
             <Icon name="chevronDown" className={cx("h-4 w-4 shrink-0 text-zinc-500 transition", more && "rotate-180")} />
           </button>
           {more && (
-            <div className="space-y-4 px-4 pb-4">
+            <div className="reveal space-y-4 px-4 pb-4">
               <div>
                 <span className="label">Merchant</span>
                 <input className="input" list="merchant-list" maxLength={80} value={merchant} onChange={(e) => setMerchant(e.target.value)} placeholder="Optional" aria-label="Merchant" autoComplete="off" />

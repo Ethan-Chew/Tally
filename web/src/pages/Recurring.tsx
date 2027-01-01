@@ -58,7 +58,7 @@ export default function RecurringPage() {
         </div>
       </button>
       {open === i.key && (
-        <div className="mb-3 rounded-xl bg-page p-4 text-[13px]">
+        <div className="reveal mb-3 rounded-xl bg-page p-4 text-[13px]">
           <div className="eyebrow mb-2">Recent</div>
           <ul className="space-y-1.5">
             {i.history.slice(0, 6).map((h) => <li key={h.date} className="flex justify-between"><span className="muted">{fmtDate(h.date)}</span><span className="tabular-nums">{money(h.amount, cur)}</span></li>)}

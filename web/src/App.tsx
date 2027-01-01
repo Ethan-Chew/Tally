@@ -10,6 +10,7 @@ import { Icon } from "./components/Icon";
 import { QuickFind } from "./components/QuickFind";
 import { PageSkeleton } from "./components/ui";
 import { isHidden, setHidden } from "./privacy";
+import { useGlide, useHeaderHeight } from "./motion";
 import { isDark, setTheme } from "./theme";
 import { cx } from "./lib";
 
@@ -65,6 +66,8 @@ export default function App() {
   const tall = TALL.includes(loc.pathname) || loc.pathname.startsWith("/accounts/");
 
   useHiddenRecurringMove();
+  useHeaderHeight(slot);
+  const menu = useGlide<HTMLElement>(), tabs = useGlide<HTMLElement>();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -100,7 +103,7 @@ export default function App() {
           <Link to="/" className="flex items-center gap-2.5 max-md:mx-auto">
             <img src="/favicon.svg" alt="" className="h-7 w-7" /><span className="text-[15px] font-semibold tracking-tight md:hidden lg:inline">Tally</span>
           </Link>
-          <nav className="hero-pills mx-auto hidden md:inline-flex" aria-label="Main">
+          <nav ref={menu} className="hero-pills mx-auto hidden md:inline-flex" aria-label="Main">
             {NAV.map((n) => (
               <Link key={n.to} to={n.to} onMouseEnter={() => warm(n.to)} aria-current={isOn(n, loc.pathname) ? "page" : undefined} className={cx("hero-pill", isOn(n, loc.pathname) && "hero-pill-on")}>{n.label}</Link>
             ))}
@@ -113,7 +116,7 @@ export default function App() {
           </div>
         </div>
       </header>
-      <div className={cx("hero -mt-16 pb-12 pt-16", tall ? "min-h-[440px]" : ["/forecast", "/calendar", "/recurring", "/cashflow", "/reports", "/reports/income"].includes(loc.pathname) ? "min-h-[300px]" : "min-h-[200px]")}><div ref={setSlot} className="mx-auto w-full max-w-6xl px-4 sm:px-6 md:px-10" /></div>
+      <div className={cx("hero -mt-16 pb-12 pt-16", tall ? "min-h-[440px]" : ["/forecast", "/calendar", "/recurring", "/cashflow", "/reports", "/reports/income"].includes(loc.pathname) ? "min-h-[300px]" : "min-h-[200px]")}><div ref={setSlot} className="hero-slot mx-auto w-full max-w-6xl px-4 sm:px-6 md:px-10" /></div>
 
       <main className="relative -mt-6 min-w-0 rounded-t-3xl bg-page">
         <div className="mx-auto w-full max-w-6xl px-4 pb-32 pt-6 sm:px-6 md:px-10 md:pb-16 md:pt-8">
@@ -133,11 +136,11 @@ export default function App() {
       </main>
 
       {/* phone: floating tab bar with add in the middle */}
-      <nav className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex items-center rounded-full border border-zinc-200 bg-page p-1.5 shadow-sm md:hidden" aria-label="Main">
+      <nav ref={tabs} className="fixed inset-x-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-40 flex items-center rounded-full border border-zinc-200 bg-page p-1.5 shadow-sm md:hidden" aria-label="Main">
         {TABS.map((n, i) => (
           <Fragment key={n.to}>
             {i === 2 && <button onClick={() => setOpen("add")} className="btn-primary mx-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-full" aria-label="Add transaction"><Icon name="plus" className="h-5 w-5" /></button>}
-            <Link to={n.to} aria-current={isOn(n, loc.pathname) ? "page" : undefined} className={cx("flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[11px] font-medium", isOn(n, loc.pathname) ? "bg-tint text-accent" : "text-zinc-500")}>
+            <Link to={n.to} aria-current={isOn(n, loc.pathname) ? "page" : undefined} className={cx("flex min-w-0 flex-1 flex-col items-center gap-0.5 rounded-full py-1.5 text-[11px] font-medium", isOn(n, loc.pathname) ? "pill-on text-accent [--pill:var(--color-tint)]" : "text-zinc-500")}>
               <Icon name={n.icon} className="h-5 w-5" />{n.label}
             </Link>
           </Fragment>

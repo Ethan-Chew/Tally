@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { cx, todayStr } from "../lib";
+import { useSheetMotion } from "../motion";
 import { Icon } from "./Icon";
 import { cleanAmount } from "./ui";
 
@@ -16,6 +17,8 @@ export function Sheet({ title, top, hero, children, footer, onSubmit, noValidate
   title: string; top?: ReactNode; hero?: ReactNode; children?: ReactNode; footer?: ReactNode; onSubmit?: () => void; noValidate?: boolean; onClose: () => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const back = useRef<HTMLDivElement>(null);
+  useSheetMotion(back, box);
   const close = useRef(onClose);
   close.current = onClose;
   const [opener] = useState(() => document.activeElement as HTMLElement | null);
@@ -64,7 +67,7 @@ export function Sheet({ title, top, hero, children, footer, onSubmit, noValidate
   );
   const fill = "flex min-h-0 flex-1 flex-col";
   return (
-    <div className={cx("fixed inset-x-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4", !view && "inset-y-0")} style={view} onMouseDown={onClose}>
+    <div ref={back} className={cx("sheet fixed inset-x-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4", !view && "inset-y-0")} style={view} onMouseDown={onClose}>
       <div ref={box} tabIndex={-1} className="hero flex max-h-[94%] w-full flex-col overflow-hidden rounded-t-3xl outline-none sm:max-h-[min(100%,800px)] sm:max-w-[460px] sm:rounded-3xl" role="dialog" aria-modal="true" aria-label={title} onMouseDown={(e) => e.stopPropagation()}>
         {onSubmit ? <form noValidate={noValidate} className={fill} onSubmit={(e: FormEvent) => { e.preventDefault(); onSubmit(); }}>{inside}</form> : <div className={fill}>{inside}</div>}
       </div>
