@@ -7,6 +7,7 @@ import { Amount } from "../components/EntryList";
 import { useAccounts } from "../hooks";
 import { TransactionModal, TransferModal } from "../components/EntryForms";
 import { Icon } from "../components/Icon";
+import { RatesNotice } from "../components/RatesNotice";
 import { BigMoney, CatBadge, Dot, Empty, PageSkeleton, Pills, Progress, Skeleton } from "../components/ui";
 import { currentMonth, cx, fmtDate, money, monthLabel, TYPE_ICONS, TYPE_LABELS } from "../lib";
 
@@ -66,6 +67,8 @@ export default function Dashboard() {
         <Link to="/settings/import" className="icon-btn" aria-label="Import CSV" title="Import CSV"><Icon name="import" /></Link>
         <Link to="/calendar" className="icon-btn" aria-label="Calendar" title="Calendar"><Icon name="calendar" /></Link>
       </div>
+
+      <RatesNotice />
 
       <section className={cx("card transition-opacity", switching && "opacity-60")}>
         <div className="px-5 pt-6 sm:px-7 sm:pt-7">

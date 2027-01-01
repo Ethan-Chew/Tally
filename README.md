@@ -94,9 +94,11 @@ These were reverse-engineered from your data and verified against it:
 ## Deliberately left out
 
 Features that were unfinished, or depend on paid/third-party services:
-Plaid bank sync, Stripe billing, the AI assistant / chats, data enrichment (Synth API), user accounts / login / invitations / multi-user families, impersonation, two-factor auth, security price & exchange-rate syncing, and trade entry / holdings recalculation.
+Plaid bank sync, Stripe billing, the AI assistant / chats, data enrichment (Synth API), user accounts / login / invitations / multi-user families, impersonation, two-factor auth, security price syncing, and trade entry / holdings recalculation.
 
-Investment **holdings and trades already in your data are shown read-only**; balances for those accounts are driven by Rebalance. `exchange_rates` in your dump stops at 2025-07-23, so USD amounts use the nearest rate on/before each date (falling back to the nearest after). Add newer rows to that table (or wire up a rate source) to keep conversions current.
+Investment **holdings and trades already in your data are shown read-only**; balances for those accounts are driven by Rebalance. Amounts in another currency use the nearest rate on/before each date (falling back to the nearest after).
+
+**Exchange rates** are kept current from [Frankfurter](https://frankfurter.dev) (free, no key): at startup and every few hours Tally looks up the dates missing from `exchange_rates` for the currencies you use. It only ever adds dates, never changes a stored rate, and sends nothing but currency codes and dates. Settings shows how far the rates go and has an *Update now* button. Set `FX_SYNC=off` to never contact it. A currency with no rate at all is counted one for one, and Home and Accounts say so.
 
 ## Layout
 

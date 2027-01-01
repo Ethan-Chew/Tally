@@ -4,6 +4,7 @@ import { z } from "zod";
 import { db } from "../db/client.js";
 import { families, users } from "../db/schema.js";
 import { parse } from "../lib/util.js";
+import { syncRatesSoon } from "../services/rates.js";
 
 export async function meRoutes(app: FastifyInstance) {
   app.get("/api/me", async (req) => {
@@ -33,6 +34,7 @@ export async function meRoutes(app: FastifyInstance) {
         .update(families)
         .set({ currency: b.currency?.toUpperCase(), ...("family_name" in b ? { name: b.family_name ?? null } : {}), updated_at: new Date() })
         .where(eq(families.id, req.user.familyId));
+      if (b.currency && b.currency.toUpperCase() !== req.user.currency) syncRatesSoon(req.user.familyId, b.currency.toUpperCase());
     }
     return { ok: true };
   });

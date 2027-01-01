@@ -4,8 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 import { Icon } from "../components/Icon";
 import { ErrorNote, Field, PageSkeleton } from "../components/ui";
-import { useAction, useMe } from "../hooks";
-import { cx } from "../lib";
+import { useAction, useMe, useRates } from "../hooks";
+import { cx, fmtDate } from "../lib";
 import { getTheme, setTheme, type Theme } from "../theme";
 
 interface System {
@@ -36,6 +36,37 @@ function LinkRow({ to, icon, title }: { to: string; icon: string; title: string 
       <span className="flex-1 text-[14px] font-medium">{title}</span>
       <Icon name="chevronRight" className="h-4 w-4 text-zinc-400" />
     </Link>
+  );
+}
+
+/** Only shown when another currency is in use: with one currency there is nothing to convert. */
+function ExchangeRates() {
+  const { data: rates } = useRates();
+  const sync = useAction(() => api("/api/rates/sync", { method: "POST" }));
+  if (!rates?.currencies.length) return null;
+  return (
+    <Section title="Exchange rates">
+      <div className="space-y-5">
+        <div className="flex items-start gap-4">
+          <span className="icon-circle"><Icon name="swap" /></span>
+          <div className="min-w-0 flex-1">
+            <div className="text-[14px] font-medium">{!rates.enabled ? "Automatic updates are off" : rates.checked_at ? `Updated ${ago(rates.checked_at)}` : "Not updated yet"}</div>
+            <div className="muted mt-0.5 text-[13px]">Converted to {rates.home}</div>
+          </div>
+          {rates.enabled && <button className="btn btn-primary shrink-0" disabled={sync.isPending} onClick={() => sync.mutate()}>{sync.isPending ? "Updating…" : "Update now"}</button>}
+        </div>
+        <ul className="space-y-2 text-[13px]">
+          {rates.currencies.map((c) => (
+            <li key={c.currency} className="flex items-baseline justify-between gap-4">
+              <span className="font-medium">{c.currency}</span>
+              <span className={cx("text-right", c.error || !c.latest ? "text-red-600" : "muted")}>{c.latest ? `Rates to ${fmtDate(c.latest)}` : "No rate, counted one for one"}{c.error && ` · ${c.error}`}</span>
+            </li>
+          ))}
+        </ul>
+        <ErrorNote error={sync.error} />
+        <p className="muted text-xs">Daily rates from frankfurter.dev. Only currency codes and dates are sent.</p>
+      </div>
+    </Section>
   );
 }
 
@@ -78,6 +109,8 @@ export default function Settings() {
           <LinkRow to="/settings/categories" icon="categories" title="Categories, merchants & tags" />
         </div>
       </section>
+
+      <ExchangeRates />
 
       <Section title="Data">
         {!sys ? <div className="skeleton h-24 w-full" /> : (

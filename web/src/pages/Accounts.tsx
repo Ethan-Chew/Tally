@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { api, type Account } from "../api";
 import { Icon } from "../components/Icon";
 import { TransferModal } from "../components/EntryForms";
+import { RatesNotice } from "../components/RatesNotice";
 import { BigMoney, ErrorNote, Field, Modal, MoneyInput, PageSkeleton, Sparkline } from "../components/ui";
 import { useAccounts, useAction, useMe } from "../hooks";
 import { ASSET_TYPES, cx, LIABILITY_TYPES, money, TYPE_ICONS, TYPE_LABELS } from "../lib";
@@ -79,6 +80,7 @@ export default function Accounts() {
           <button className="btn btn-primary" onClick={() => setAdding(true)}><Icon name="plus" className="h-4 w-4" />Add</button>
         </div>
       </div>
+      <RatesNotice />
       <div className="grid grid-cols-2 gap-4">
         <div className="card px-5 py-4 sm:px-7"><div className="eyebrow">Assets</div><div className="stat mt-1"><BigMoney value={data.assets} currency={cur} /></div></div>
         <div className="card px-5 py-4 sm:px-7"><div className="eyebrow">Liabilities</div><div className="stat mt-1"><BigMoney value={data.liabilities} currency={cur} /></div></div>

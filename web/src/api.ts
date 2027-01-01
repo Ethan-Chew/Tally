@@ -58,4 +58,5 @@ export interface Dashboard {
   spending_by_category: { category_id: string | null; name: string; color: string; icon: string | null; amount: number }[];
   recent: { id: string; date: string; name: string; amount: number; currency: string; account_name: string; category_name: string | null; category_color: string | null; category_icon: string | null; is_transfer: boolean }[];
 }
+export interface Rates { enabled: boolean; home: string; checked_at: string | null; currencies: { currency: string; latest: string | null; error: string | null }[]; missing: string[] }
 export interface Me { id: string; email: string; first_name: string | null; last_name: string | null; default_period: string; currency: string; family_name: string | null }
